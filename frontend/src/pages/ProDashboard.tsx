@@ -9,7 +9,9 @@ import { LABELS } from '../components/ui/SpecialtyBadge'
 import { useOpenConversation } from '../lib/messages'
 import { ClientSocials, clientLabel } from '../components/ui/ClientIdentity'
 import { SocialFields } from '../components/pro/ProSocials'
+import DepositEditor, { depositFormOf, depositPayload } from '../components/pro/DepositEditor'
 import { formatPrice } from '../lib/format'
+import { formatDeadline } from '../lib/deposit'
 
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
 
@@ -131,6 +133,14 @@ export default function ProDashboard() {
                       <p className="text-sm font-medium text-gold mt-1">
                         {format(new Date(apt.date), 'EEEE d MMMM', { locale: fr })} · {apt.startTime} → {apt.endTime}
                       </p>
+                      {apt.status === 'PENDING' && apt.depositAmount && apt.depositDueAt && (
+                        <p className="text-sm mt-2">
+                          Acompte de <span className="font-semibold">{formatPrice(apt.depositAmount)}</span> à vérifier sur votre PayPal.{' '}
+                          {new Date(apt.depositDueAt) < new Date()
+                            ? <span className="text-red-700">Délai dépassé depuis le {formatDeadline(apt.depositDueAt)}.</span>
+                            : <span className="text-soft">À payer avant le {formatDeadline(apt.depositDueAt)}.</span>}
+                        </p>
+                      )}
                       {apt.notes && <p className="text-xs text-soft mt-1 italic">"{apt.notes}"</p>}
                     </div>
                     <div className="flex flex-col items-start sm:items-end gap-3 flex-shrink-0">
@@ -142,7 +152,7 @@ export default function ProDashboard() {
                               setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CONFIRMED' } : a))
                             )}
                             className="btn-primary"
-                          >Confirmer</button>
+                          >{apt.depositAmount ? 'Acompte reçu, confirmer' : 'Confirmer'}</button>
                           <button
                             onClick={() => api.patch(`/appointments/${apt.id}/status`, { status: 'CANCELLED' }).then(() =>
                               setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CANCELLED' } : a))
@@ -321,6 +331,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
     tiktok: profile.tiktok || '',
     snapchat: profile.snapchat || '',
   })
+  const [deposit, setDeposit] = useState(() => depositFormOf(profile))
   // Adresse telle que trouvée par le géocodage, affichée après l'enregistrement
   const [located, setLocated] = useState('')
   const [services, setServices] = useState<Service[]>(profile.services || [])
@@ -424,12 +435,14 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
       const { data: savedProfile } = await api.put<ProProfile & { located: string | null }>('/pros/me/profile', {
         name: form.name, bio: form.bio, city: form.city, address: form.address, postalCode: form.postalCode,
         siret: form.siret, instagram: form.instagram, tiktok: form.tiktok, snapchat: form.snapchat,
+        deposit: depositPayload(deposit),
       })
       // Le serveur ne garde que le pseudo, même si la pro a collé un lien
       const socials = {
         instagram: savedProfile.instagram || '', tiktok: savedProfile.tiktok || '', snapchat: savedProfile.snapchat || '',
       }
       setForm((f) => ({ ...f, ...socials }))
+      setDeposit(depositFormOf(savedProfile))
       if (savedProfile.located) setLocated(savedProfile.located)
       const { data: savedServices } = await api.put<Service[]>('/pros/me/services', services.map(s => ({
         id: s.id.startsWith('new-') ? undefined : s.id,
@@ -445,7 +458,11 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
         startDate: p.startDate, endDate: p.endDate, reason: p.reason,
       })))
       const updated = {
-        ...profile, ...form, ...socials, lat: savedProfile.lat, lng: savedProfile.lng,
+        ...profile, ...form, ...socials,
+        depositEnabled: savedProfile.depositEnabled, paypalMe: savedProfile.paypalMe,
+        depositValue: savedProfile.depositValue, depositPercent: savedProfile.depositPercent,
+        depositHours: savedProfile.depositHours, depositTerms: savedProfile.depositTerms,
+        lat: savedProfile.lat, lng: savedProfile.lng,
         services: savedServices, availabilities, unavailableDates: unavailablePeriods,
       }
       onSave(updated)
@@ -453,8 +470,8 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
       setTimeout(() => setSaved(false), 2500)
     } catch (err: any) {
       const fields = err.response?.data?.errors?.fieldErrors ?? {}
-      const socialError = (fields.instagram ?? fields.tiktok ?? fields.snapchat)?.[0]
-      setSaveError(socialError || err.response?.data?.message || 'L\'enregistrement a échoué, réessayez.')
+      const fieldError = (fields.instagram ?? fields.tiktok ?? fields.snapchat ?? fields.deposit)?.[0]
+      setSaveError(fieldError || err.response?.data?.message || 'L\'enregistrement a échoué, réessayez.')
     } finally {
       setSaving(false)
     }
@@ -538,6 +555,8 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
           </div>
         </div>
       </div>
+
+      <DepositEditor value={deposit} onChange={setDeposit} />
 
       {/* Prestations */}
       <div className="card p-6">

@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import api from '../lib/api'
 import { Appointment } from '../types'
+import DepositNotice from '../components/booking/DepositNotice'
 import { useOpenConversation } from '../lib/messages'
 
 const STATUS_LABELS: Record<string, { label: string; class: string }> = {
@@ -190,6 +191,9 @@ export default function MyAppointments() {
                     )}
                   </div>
                 </div>
+                {apt.status === 'PENDING' && tab === 'upcoming' && apt.depositUrl && (
+                  <div className="mt-4"><DepositNotice appointment={apt} proName={apt.pro?.name} /></div>
+                )}
               </div>
             )
           })}

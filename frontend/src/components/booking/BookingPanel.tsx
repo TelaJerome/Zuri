@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { format, isValid } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { ProProfile, Service, TimeSlot } from '../../types'
+import { Appointment, ProProfile, Service, TimeSlot } from '../../types'
 import { useAuthStore } from '../../lib/store'
 import api, { DEMO_MODE } from '../../lib/api'
 import { useNavigate } from 'react-router-dom'
 import BookingCalendar from './BookingCalendar'
+import DepositNotice from './DepositNotice'
 import { formatPrice } from '../../lib/format'
+import { depositFor } from '../../lib/deposit'
 
 interface Props {
   pro: ProProfile
@@ -53,13 +55,13 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
   const [guest, setGuest] = useState({ name: '', email: user?.email ?? '', phone: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [booked, setBooked] = useState<Appointment | null>(null)
 
   // Seule une cliente connectée réserve avec son compte ; les autres donnent leurs coordonnées
   const isClient = user?.role === 'CLIENT'
 
   // Choisir une autre prestation commence une nouvelle réservation
-  useEffect(() => { setSuccess(false); setError('') }, [service])
+  useEffect(() => { setBooked(null); setError('') }, [service])
 
   // Les créneaux dépendent de la durée de la prestation (elle doit tenir avant une pause ou la fin de journée)
   useEffect(() => {
@@ -86,7 +88,7 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
     setError('')
     setLoading(true)
     try {
-      await api.post('/appointments', {
+      const { data } = await api.post<Appointment>('/appointments', {
         proId: pro.id,
         serviceId: service.id,
         date: format(selectedDate, 'yyyy-MM-dd'),
@@ -94,7 +96,7 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
         notes: notes || undefined,
         ...(!isClient && { guest }),
       })
-      setSuccess(true)
+      setBooked(data)
     } catch (err: any) {
       const fields = Object.keys(err.response?.data?.errors?.fieldErrors ?? {})
       setError(
@@ -107,7 +109,7 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
     }
   }
 
-  if (success) {
+  if (booked) {
     return (
       <div role="status" className="bg-white rounded-2xl p-6 text-center">
         <div className="w-12 h-12 bg-rose rounded-full flex items-center justify-center mx-auto mb-4">
@@ -115,15 +117,25 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h3 className="text-lg font-semibold mb-2">Rendez-vous réservé !</h3>
+        <h3 className="text-lg font-semibold mb-2">{booked.depositUrl ? 'Plus qu\'une étape' : 'Rendez-vous réservé !'}</h3>
         <p className="text-sm text-soft mb-4">
           Votre demande a été envoyée à {pro.name}.{' '}
           {isClient
             ? 'Vous recevrez une confirmation prochainement.'
             : `Elle vous contactera au ${guest.phone} ou à ${guest.email} pour confirmer.`}
         </p>
+        {booked.depositUrl && (
+          <div className="mb-4 space-y-3">
+            <DepositNotice appointment={booked} proName={pro.name} />
+            {!isClient && (
+              <p className="text-xs text-soft">
+                Sans compte, vous ne retrouverez pas ce bouton plus tard : payez maintenant ou gardez cette page ouverte.
+              </p>
+            )}
+          </div>
+        )}
         {isClient ? (
-          <button onClick={() => navigate('/mes-rendez-vous')} className="btn-primary">
+          <button onClick={() => navigate('/mes-rendez-vous')} className={booked.depositUrl ? 'btn-mute' : 'btn-primary'}>
             Voir mes rendez-vous
           </button>
         ) : !user && (
@@ -147,9 +159,16 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
           Choisissez une prestation pour voir les créneaux libres
           {selectedDate && ` du ${format(selectedDate, 'EEEE d MMMM', { locale: fr })}`}.
         </p>
+        {pro.depositEnabled && !!pro.depositValue && (
+          <p className="text-sm mt-3">
+            Acompte demandé : {pro.depositPercent ? `${String(pro.depositValue).replace('.', ',')} % du prix` : formatPrice(pro.depositValue)}, par PayPal.
+          </p>
+        )}
       </div>
     )
   }
+
+  const deposit = depositFor(pro, service.price)
 
   return (
     <div className="bg-white rounded-2xl p-5 sm:p-6 space-y-6">
@@ -157,6 +176,16 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
         <h2 className="text-lg font-semibold">Votre rendez-vous</h2>
         <p>{service.name}, {formatPrice(service.price)}</p>
       </div>
+
+      {deposit && (
+        <div className="bg-cream rounded-xl p-4 text-sm">
+          <p className="font-semibold">Acompte de {formatPrice(deposit)} demandé</p>
+          <p className="mt-1">
+            À payer par PayPal dans les {pro.depositHours ?? 24} h après la réservation, sinon le rendez-vous risque d'être annulé.
+          </p>
+          {pro.depositTerms && <p className="mt-2 text-soft whitespace-pre-line">Conditions d'annulation : {pro.depositTerms}</p>}
+        </div>
+      )}
 
       <div>
         <p className="label">

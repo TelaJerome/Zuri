@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 // Accepte « pseudo », « @pseudo » ou un lien de profil, et ne garde que le pseudo
-function cleanHandle(value: string, host: RegExp) {
+export function cleanHandle(value: string, host: RegExp) {
   return value
     .trim()
     .replace(host, '')

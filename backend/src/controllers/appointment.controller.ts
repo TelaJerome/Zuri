@@ -5,6 +5,7 @@ import prisma from '../lib/prisma'
 import { isWithinBookingHorizon } from './pro.controller'
 import { toMinutes } from '../lib/slots'
 import { PRIVATE_PRO_FIELDS } from '../lib/publicPro'
+import { depositAmount, depositDueAt, depositMessage, depositUrl } from '../lib/deposit'
 import { CLIENT_FOR_PRO } from '../utils/social'
 
 const bookSchema = z.object({
@@ -21,6 +22,24 @@ const bookSchema = z.object({
     })
     .optional(),
 })
+
+// La cliente qui a réservé reçoit le lien de paiement, pas le reste des réglages de la pro
+const PRO_FOR_BOOKING = { omit: { ...PRIVATE_PRO_FIELDS, paypalMe: false } } as const
+
+function withDepositUrl<T extends { status: string; depositAmount: number | null; pro: { paypalMe: string | null } }>(appointment: T) {
+  const { paypalMe, ...pro } = appointment.pro
+  return { ...appointment, pro, depositUrl: depositUrl(appointment, paypalMe) }
+}
+
+// Rappel de l'acompte dans la messagerie de la cliente
+async function sendDepositMessage(clientId: string, pro: { id: string; userId: string }, body: string) {
+  const { id } = await prisma.conversation.upsert({
+    where: { clientId_proId: { clientId, proId: pro.id } },
+    update: { lastMessageAt: new Date() },
+    create: { clientId, proId: pro.id },
+  })
+  await prisma.message.create({ data: { conversationId: id, senderId: pro.userId, body } })
+}
 
 export async function bookAppointment(req: AuthRequest, res: Response) {
   const parsed = bookSchema.safeParse(req.body)
@@ -42,7 +61,7 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
     return
   }
 
-  const service = await prisma.service.findUnique({ where: { id: serviceId } })
+  const service = await prisma.service.findUnique({ where: { id: serviceId }, include: { pro: true } })
   if (!service || !service.isActive || service.proId !== proId) {
     res.status(400).json({ message: 'Prestation introuvable' })
     return
@@ -81,6 +100,11 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
     return
   }
 
+  // Montant et conditions figés à la réservation : la pro peut changer ses réglages ensuite
+  const deposit = depositAmount(service.pro, service.price)
+  const dueAt = deposit ? depositDueAt(service.pro.depositHours, date, startTime) : null
+  const depositTerms = deposit ? service.pro.depositTerms : null
+
   const appointment = await prisma.appointment.create({
     data: {
       clientId,
@@ -95,11 +119,20 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
       startTime,
       endTime,
       notes,
+      depositAmount: deposit,
+      depositDueAt: dueAt,
+      depositTerms,
     },
-    include: { service: true, pro: { omit: PRIVATE_PRO_FIELDS } },
+    include: { service: true, pro: PRO_FOR_BOOKING },
   })
 
-  res.status(201).json(appointment)
+  if (clientId && deposit && dueAt) {
+    const body = depositMessage({ date: dateObj, startTime, depositAmount: deposit, depositDueAt: dueAt, depositTerms }, service.name)
+    // Le rendez-vous est déjà pris : un message raté ne doit pas le faire échouer
+    await sendDepositMessage(clientId, service.pro, body).catch((err) => console.error('Message d\'acompte non envoyé', err))
+  }
+
+  res.status(201).json(withDepositUrl(appointment))
 }
 
 export async function getMyAppointments(req: AuthRequest, res: Response) {
@@ -112,11 +145,11 @@ export async function getMyAppointments(req: AuthRequest, res: Response) {
       ...(upcoming === 'true' && { date: { gte: now } }),
       ...(upcoming === 'false' && { date: { lt: now } }),
     },
-    include: { service: true, pro: { omit: PRIVATE_PRO_FIELDS } },
+    include: { service: true, pro: PRO_FOR_BOOKING },
     orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
   })
 
-  res.json(appointments)
+  res.json(appointments.map(withDepositUrl))
 }
 
 export async function getProAppointments(req: AuthRequest, res: Response) {
@@ -149,12 +182,12 @@ export async function updateAppointmentStatus(req: AuthRequest, res: Response) {
     return
   }
 
-  // Le client peut annuler ses propres RDV, le pro peut confirmer/annuler les siens
+  // La cliente peut seulement annuler ses RDV ; la pro peut confirmer ou annuler les siens
   const pro = await prisma.proProfile.findUnique({ where: { userId: req.user!.userId } })
   const isClient = appointment.clientId === req.user!.userId
   const isPro = pro && appointment.proId === pro.id
 
-  if (!isClient && !isPro) {
+  if (!isPro && !(isClient && status === 'CANCELLED')) {
     res.status(403).json({ message: 'Accès refusé' })
     return
   }
