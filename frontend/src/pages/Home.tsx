@@ -38,7 +38,7 @@ export default function Home() {
 
       <section className={`${wrap} py-14 md:py-20`}>
         <h2 className={`${title} mb-8`}>De quoi avez-vous envie ?</h2>
-        <div className="flex md:grid md:grid-cols-5 gap-4 overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 pb-2 snap-x no-scrollbar">
+        <div className="flex md:grid md:grid-cols-5 gap-4 overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 pb-2 snap-x scroll-px-5 md:scroll-px-0 no-scrollbar">
           {SPECIALTIES.map((s) => (
             <Link key={s} to={`/professionnelles?specialty=${s}`} className="group shrink-0 w-[42%] md:w-auto snap-start">
               <div className="aspect-[3/4] rounded-xl overflow-hidden bg-fog mb-3">
