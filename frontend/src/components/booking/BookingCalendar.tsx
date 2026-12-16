@@ -42,14 +42,14 @@ export default function BookingCalendar({ selected, onSelect, availabilities, un
   const canGoForward = isBefore(endOfMonth(month), lastDay)
 
   return (
-    <div className="rounded-xl border border-rose/30 p-3">
+    <div className="rounded-xl border border-line p-3">
       <div className="flex items-center justify-between mb-2">
         <button
           type="button"
           onClick={() => setMonth((m) => addMonths(m, -1))}
           disabled={!canGoBack}
           aria-label="Mois précédent"
-          className="w-8 h-8 rounded-lg hover:bg-rose/20 disabled:opacity-30 disabled:hover:bg-transparent"
+          className="w-8 h-8 rounded-lg hover:bg-fog disabled:opacity-30 disabled:hover:bg-transparent"
         >
           ‹
         </button>
@@ -59,7 +59,7 @@ export default function BookingCalendar({ selected, onSelect, availabilities, un
           onClick={() => setMonth((m) => addMonths(m, 1))}
           disabled={!canGoForward}
           aria-label="Mois suivant"
-          className="w-8 h-8 rounded-lg hover:bg-rose/20 disabled:opacity-30 disabled:hover:bg-transparent"
+          className="w-8 h-8 rounded-lg hover:bg-fog disabled:opacity-30 disabled:hover:bg-transparent"
         >
           ›
         </button>
@@ -67,7 +67,7 @@ export default function BookingCalendar({ selected, onSelect, availabilities, un
 
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((d, i) => (
-          <span key={i} className="text-[11px] text-anthracite/40 py-1">{d}</span>
+          <span key={i} className="text-[11px] text-soft py-1">{d}</span>
         ))}
         {days.map((date) => {
           if (!isSameMonth(date, month)) return <span key={date.toISOString()} />
@@ -83,9 +83,9 @@ export default function BookingCalendar({ selected, onSelect, availabilities, un
               aria-pressed={isSelected}
               className={`h-9 rounded-lg text-sm transition-colors ${
                 isSelected
-                  ? 'bg-taupe text-white font-medium'
+                  ? 'bg-anthracite text-white font-medium'
                   : bookable
-                  ? 'hover:bg-cream border border-rose/30 font-medium'
+                  ? 'hover:bg-cream border border-line font-medium'
                   : 'text-anthracite/25 cursor-not-allowed'
               }`}
             >
@@ -95,7 +95,7 @@ export default function BookingCalendar({ selected, onSelect, availabilities, un
         })}
       </div>
 
-      <p className="text-[11px] text-anthracite/40 mt-2">
+      <p className="text-[11px] text-soft mt-2">
         Réservation possible jusqu'au {format(lastDay, 'd MMMM', { locale: fr })}. Les jours grisés sont indisponibles.
       </p>
     </div>

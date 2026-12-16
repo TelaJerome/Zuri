@@ -1,14 +1,22 @@
-import { useState } from 'react'
-import { format } from 'date-fns'
+import { useEffect, useState } from 'react'
+import { format, isValid } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { ProProfile, Service, TimeSlot } from '../../types'
+import { Appointment, ProProfile, Service, TimeSlot } from '../../types'
 import { useAuthStore } from '../../lib/store'
 import api, { DEMO_MODE } from '../../lib/api'
 import { useNavigate } from 'react-router-dom'
 import BookingCalendar from './BookingCalendar'
+import DepositNotice from './DepositNotice'
+import { formatPrice } from '../../lib/format'
+import { depositFor } from '../../lib/deposit'
+import { TEST_MODE } from '../../lib/testMode'
 
 interface Props {
   pro: ProProfile
+  // Prestation choisie dans la liste de la fiche
+  service: Service | null
+  // Jour cliqué dans les résultats de recherche (AAAA-MM-JJ)
+  initialDate?: string | null
 }
 
 function generateMockSlots(date: Date, availabilities: { dayOfWeek: number; startTime: string; endTime: string }[]): { time: string; available: boolean }[] {
@@ -33,59 +41,63 @@ function generateMockSlots(date: Date, availabilities: { dayOfWeek: number; star
   return slots
 }
 
-export default function BookingPanel({ pro }: Props) {
+export default function BookingPanel({ pro, service, initialDate }: Props) {
   const { user } = useAuthStore()
   const navigate = useNavigate()
 
-  const [selectedService, setSelectedService] = useState<Service | null>(null)
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null)
+  const [selectedDate, setSelectedDate] = useState<Date | null>(() => {
+    const date = new Date(`${initialDate}T00:00:00`)
+    return isValid(date) ? date : null
+  })
   const [slots, setSlots] = useState<TimeSlot[]>([])
+  const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
   const [guest, setGuest] = useState({ name: '', email: user?.email ?? '', phone: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [booked, setBooked] = useState<Appointment | null>(null)
 
   // Seule une cliente connectée réserve avec son compte ; les autres donnent leurs coordonnées
   const isClient = user?.role === 'CLIENT'
 
+  // Choisir une autre prestation commence une nouvelle réservation
+  useEffect(() => { setBooked(null); setError('') }, [service])
+
   // Les créneaux dépendent de la durée de la prestation (elle doit tenir avant une pause ou la fin de journée)
-  async function handleDateSelect(date: Date, service: Service | null = selectedService) {
-    setSelectedDate(date)
+  useEffect(() => {
+    if (!service || !selectedDate) return
+    let ignore = false
     setSelectedSlot(null)
-    const dateStr = format(date, 'yyyy-MM-dd')
-    try {
-      const serviceParam = service ? `&serviceId=${service.id}` : ''
-      const { data } = await api.get<TimeSlot[]>(`/pros/${pro.id}/slots?date=${dateStr}${serviceParam}`)
-      setSlots(data)
-    } catch {
-      if (!DEMO_MODE) { setSlots([]); return }
-      // Fallback mock : vérifie les indisponibilités puis génère les créneaux
-      const ts = date.getTime()
-      const blocked = (pro.unavailableDates || []).some(p => {
-        const from = new Date(p.startDate).getTime()
-        const to = new Date(p.endDate).getTime()
-        return ts >= from && ts <= to
+    setSlotsLoading(true)
+    api.get<TimeSlot[]>(`/pros/${pro.id}/slots?date=${format(selectedDate, 'yyyy-MM-dd')}&serviceId=${service.id}`)
+      .then(({ data }) => { if (!ignore) setSlots(data) })
+      .catch(() => {
+        if (ignore) return
+        if (!DEMO_MODE) { setSlots([]); return }
+        // Sans serveur (démo) : vérifie les indisponibilités puis génère les créneaux
+        const ts = selectedDate.getTime()
+        const blocked = (pro.unavailableDates || []).some(p => ts >= new Date(p.startDate).getTime() && ts <= new Date(p.endDate).getTime())
+        setSlots(blocked ? [] : generateMockSlots(selectedDate, pro.availabilities || []))
       })
-      setSlots(blocked ? [] : generateMockSlots(date, pro.availabilities || []))
-    }
-  }
+      .finally(() => { if (!ignore) setSlotsLoading(false) })
+    return () => { ignore = true }
+  }, [service, selectedDate, pro])
 
   async function handleBook() {
-    if (!selectedService || !selectedDate || !selectedSlot) return
+    if (!service || !selectedDate || !selectedSlot) return
     setError('')
     setLoading(true)
     try {
-      await api.post('/appointments', {
+      const { data } = await api.post<Appointment>('/appointments', {
         proId: pro.id,
-        serviceId: selectedService.id,
+        serviceId: service.id,
         date: format(selectedDate, 'yyyy-MM-dd'),
         startTime: selectedSlot,
         notes: notes || undefined,
         ...(!isClient && { guest }),
       })
-      setSuccess(true)
+      setBooked(data)
     } catch (err: any) {
       const fields = Object.keys(err.response?.data?.errors?.fieldErrors ?? {})
       setError(
@@ -98,29 +110,39 @@ export default function BookingPanel({ pro }: Props) {
     }
   }
 
-  if (success) {
+  if (booked) {
     return (
-      <div className="card p-6 text-center">
+      <div role="status" className="bg-white rounded-2xl p-6 text-center">
         <div className="w-12 h-12 bg-rose rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-6 h-6 text-taupe" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-6 h-6 text-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h3 className="font-serif text-xl mb-2">Rendez-vous réservé !</h3>
-        <p className="text-sm text-anthracite/60 mb-4">
+        <h3 className="text-lg font-semibold mb-2">{booked.depositUrl ? 'Plus qu\'une étape' : 'Rendez-vous réservé !'}</h3>
+        <p className="text-sm text-soft mb-4">
           Votre demande a été envoyée à {pro.name}.{' '}
           {isClient
             ? 'Vous recevrez une confirmation prochainement.'
             : `Elle vous contactera au ${guest.phone} ou à ${guest.email} pour confirmer.`}
         </p>
+        {booked.depositUrl && (
+          <div className="mb-4 space-y-3">
+            <DepositNotice appointment={booked} proName={pro.name} />
+            {!isClient && !TEST_MODE && (
+              <p className="text-xs text-soft">
+                Sans compte, vous ne retrouverez pas ce bouton plus tard : payez maintenant ou gardez cette page ouverte.
+              </p>
+            )}
+          </div>
+        )}
         {isClient ? (
-          <button onClick={() => navigate('/mes-rendez-vous')} className="btn-primary">
+          <button onClick={() => navigate('/mes-rendez-vous')} className={booked.depositUrl ? 'btn-mute' : 'btn-primary'}>
             Voir mes rendez-vous
           </button>
         ) : !user && (
-          <p className="text-xs text-anthracite/50">
+          <p className="text-xs text-soft">
             Avec un{' '}
-            <button onClick={() => navigate('/inscription')} className="text-taupe underline">
+            <button onClick={() => navigate('/inscription')} className="text-gold underline">
               compte cliente
             </button>
             , vous pourriez aussi échanger par message avec {pro.name}.
@@ -130,82 +152,75 @@ export default function BookingPanel({ pro }: Props) {
     )
   }
 
-  return (
-    <div className="card p-6 space-y-6">
-      <h2 className="font-serif text-xl">Prendre rendez-vous</h2>
+  if (!service) {
+    return (
+      <div className="bg-white rounded-2xl p-6">
+        <h2 className="text-lg font-semibold mb-1">Votre rendez-vous</h2>
+        <p className="text-soft text-[15px]">
+          Choisissez une prestation pour voir les créneaux libres
+          {selectedDate && ` du ${format(selectedDate, 'EEEE d MMMM', { locale: fr })}`}.
+        </p>
+        {pro.depositEnabled && !!pro.depositValue && (
+          <p className="text-sm mt-3">
+            Acompte demandé : {pro.depositPercent ? `${String(pro.depositValue).replace('.', ',')} % du prix` : formatPrice(pro.depositValue)}, par PayPal.
+          </p>
+        )}
+      </div>
+    )
+  }
 
-      {/* Choix prestation */}
+  const deposit = depositFor(pro, service.price)
+
+  return (
+    <div className="bg-white rounded-2xl p-5 sm:p-6 space-y-6">
       <div>
-        <label className="label">Prestation</label>
-        <div className="space-y-2">
-          {pro.services?.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => {
-                setSelectedService(s)
-                if (selectedDate) handleDateSelect(selectedDate, s)
-              }}
-              className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-all ${
-                selectedService?.id === s.id
-                  ? 'border-taupe bg-cream'
-                  : 'border-rose/30 hover:border-taupe/50'
-              }`}
-            >
-              <div className="flex justify-between items-center">
-                <span className="font-medium">{s.name}</span>
-                <span className="text-taupe font-semibold">{s.price}€</span>
-              </div>
-              <span className="text-xs text-anthracite/50">{s.durationMinutes} min</span>
-            </button>
-          ))}
-        </div>
+        <h2 className="text-lg font-semibold">Votre rendez-vous</h2>
+        <p>{service.name}, {formatPrice(service.price)}</p>
       </div>
 
-      {/* Choix date */}
-      {selectedService && (
-        <div>
-          <label className="label">
-            Date
-            {selectedDate && (
-              <span className="ml-2 normal-case text-taupe">
-                {format(selectedDate, 'EEEE d MMMM', { locale: fr })}
-              </span>
-            )}
-          </label>
-          <BookingCalendar
-            selected={selectedDate}
-            onSelect={(date) => handleDateSelect(date)}
-            availabilities={pro.availabilities || []}
-            unavailableDates={pro.unavailableDates}
-          />
+      {deposit && (
+        <div className="bg-cream rounded-xl p-4 text-sm">
+          <p className="font-semibold">Acompte de {formatPrice(deposit)} demandé</p>
+          <p className="mt-1">
+            À payer par PayPal dans les {pro.depositHours ?? 24} h après la réservation, sinon le rendez-vous risque d'être annulé.
+          </p>
+          {pro.depositTerms && <p className="mt-2 text-soft whitespace-pre-line">Conditions d'annulation : {pro.depositTerms}</p>}
         </div>
       )}
+
+      <div>
+        <p className="label">
+          {selectedDate ? format(selectedDate, 'EEEE d MMMM', { locale: fr }).replace(/^./, (c) => c.toUpperCase()) : 'Choisissez une date'}
+        </p>
+        <BookingCalendar
+          selected={selectedDate}
+          onSelect={setSelectedDate}
+          availabilities={pro.availabilities || []}
+          unavailableDates={pro.unavailableDates}
+        />
+      </div>
 
       {/* Créneaux */}
       {selectedDate && (
         <div>
-          <label className="label">Créneau</label>
-          {slots.length === 0 ? (
-            <p className="text-sm text-anthracite/50">Aucune disponibilité ce jour</p>
-          ) : (
-            <div className="grid grid-cols-3 gap-2">
-              {slots.map((slot) => (
+          <p className="label">Choisissez une heure</p>
+          {slotsLoading ? (
+            <p className="text-sm text-soft">Recherche des créneaux…</p>
+          ) : slots.some((s) => s.available) ? (
+            <div className="grid grid-cols-4 gap-2">
+              {slots.filter((s) => s.available).map((slot) => (
                 <button
                   key={slot.time}
-                  onClick={() => slot.available && setSelectedSlot(slot.time)}
-                  disabled={!slot.available}
-                  className={`py-2 rounded-xl border text-sm transition-all ${
-                    !slot.available
-                      ? 'border-rose/20 text-anthracite/30 bg-rose/10 cursor-not-allowed line-through'
-                      : selectedSlot === slot.time
-                      ? 'border-taupe bg-cream font-medium'
-                      : 'border-rose/30 hover:border-taupe/50'
-                  }`}
+                  onClick={() => setSelectedSlot(slot.time)}
+                  aria-pressed={selectedSlot === slot.time}
+                  className={`slot ${selectedSlot === slot.time ? 'slot-on' : ''}`}
                 >
                   {slot.time}
                 </button>
               ))}
             </div>
+          ) : (
+            <p className="text-sm text-soft">Pas de créneau libre ce jour, choisissez une autre date.</p>
           )}
         </div>
       )}
@@ -246,18 +261,18 @@ export default function BookingPanel({ pro }: Props) {
       <button
         onClick={handleBook}
         disabled={
-          !selectedService || !selectedDate || !selectedSlot || loading ||
+          !selectedDate || !selectedSlot || loading ||
           (!isClient && (guest.name.trim().length < 2 || !guest.email.includes('@') || guest.phone.trim().length < 6))
         }
         className="btn-primary w-full"
       >
-        {loading ? 'Réservation...' : 'Confirmer la réservation'}
+        {loading ? 'Réservation...' : selectedSlot ? `Réserver à ${selectedSlot}` : 'Réserver'}
       </button>
 
       {!user && (
-        <p className="text-xs text-center text-anthracite/50">
+        <p className="text-xs text-center text-soft">
           Pas besoin de compte. Déjà cliente ?{' '}
-          <button onClick={() => navigate('/connexion')} className="text-taupe underline">
+          <button onClick={() => navigate('/connexion')} className="text-gold underline">
             Connectez-vous
           </button>{' '}
           pour retrouver vos rendez-vous.

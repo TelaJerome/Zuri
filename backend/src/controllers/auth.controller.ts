@@ -5,7 +5,7 @@ import { Role } from '@prisma/client'
 import { signToken } from '../utils/jwt'
 import { isValidSiret } from '../utils/siret'
 import { geocode } from '../utils/geocode'
-import { instagramSchema, snapchatSchema } from '../utils/social'
+import { instagramSchema, snapchatSchema, tiktokSchema } from '../utils/social'
 import prisma from '../lib/prisma'
 
 const registerClientSchema = z.object({
@@ -35,6 +35,10 @@ const registerProSchema = z.object({
   siret: z.string().transform((s) => s.replace(/\s/g, '')).optional(),
   city: z.string().min(2),
   specialties: z.array(z.enum(['COIFFURE', 'ESTHETIQUE', 'NAIL_ART', 'MASSAGE', 'MAQUILLAGE'])).min(1),
+  // Réseaux facultatifs, affichés sur sa fiche
+  instagram: instagramSchema.optional(),
+  tiktok: tiktokSchema.optional(),
+  snapchat: snapchatSchema.optional(),
 })
 
 const loginSchema = z.object({
@@ -124,7 +128,12 @@ export async function registerPro(req: Request, res: Response) {
       phone,
       role: Role.PRO,
       proProfile: {
-        create: { name, siret, city, specialties, lat: place?.lat, lng: place?.lng },
+        create: {
+          name, siret, city, specialties, lat: place?.lat, lng: place?.lng,
+          instagram: parsed.data.instagram || null,
+          tiktok: parsed.data.tiktok || null,
+          snapchat: parsed.data.snapchat || null,
+        },
       },
     },
     include: { proProfile: true },

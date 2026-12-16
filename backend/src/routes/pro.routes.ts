@@ -4,6 +4,7 @@ import {
   getProById,
   updateMyProfile,
   uploadPhoto,
+  setGallery,
   upsertServices,
   setAvailabilities,
   setUnavailablePeriods,
@@ -22,6 +23,7 @@ router.get('/:id/slots', getAvailableSlots)
 router.put('/me/profile', authenticate, requireRole('PRO'), updateMyProfile)
 router.post('/me/photo', authenticate, requireRole('PRO'), upload.single('photo'), uploadPhoto)
 router.post('/me/images', authenticate, requireRole('PRO'), upload.single('photo'), uploadImage)
+router.put('/me/gallery', authenticate, requireRole('PRO'), setGallery)
 router.put('/me/services', authenticate, requireRole('PRO'), upsertServices)
 router.put('/me/availabilities', authenticate, requireRole('PRO'), setAvailabilities)
 router.put('/me/unavailable-periods', authenticate, requireRole('PRO'), setUnavailablePeriods)

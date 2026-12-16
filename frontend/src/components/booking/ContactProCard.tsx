@@ -27,11 +27,11 @@ export default function ContactProCard({ pro }: { pro: ProProfile }) {
   }
 
   return (
-    <div className="card p-6 space-y-3">
-      <h2 className="font-serif text-xl">Une question ?</h2>
+    <div className="bg-white rounded-2xl p-6 space-y-3">
+      <h2 className="text-lg font-semibold">Une question ?</h2>
       {user ? (
         <>
-          <p className="text-sm text-anthracite/60">
+          <p className="text-sm text-soft">
             Écrivez à {pro.name} avant de réserver : prestation, tarif, déroulé…
           </p>
           <button onClick={handleClick} disabled={loading} className="btn-secondary w-full">
@@ -41,7 +41,7 @@ export default function ContactProCard({ pro }: { pro: ProProfile }) {
         </>
       ) : (
         <>
-          <p className="text-sm text-anthracite/60">
+          <p className="text-sm text-soft">
             Créez un compte cliente pour envoyer un message à {pro.name} et suivre vos échanges.
           </p>
           <div className="flex gap-2">

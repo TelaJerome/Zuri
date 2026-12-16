@@ -66,17 +66,17 @@ export default function FeedbackButton() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 mb-4">
-              <h2 id="feedback-title" className="font-serif text-2xl">
+              <h2 id="feedback-title" className="text-2xl">
                 {sent ? 'Merci !' : 'Votre avis sur Zuri'}
               </h2>
-              <button onClick={() => setOpen(false)} aria-label="Fermer" className="text-anthracite/50 hover:text-anthracite text-2xl leading-none">
+              <button onClick={() => setOpen(false)} aria-label="Fermer" className="text-soft hover:text-anthracite text-2xl leading-none">
                 ×
               </button>
             </div>
 
             {sent ? (
               <>
-                <p className="text-sm text-anthracite/70 mb-5">
+                <p className="text-sm text-soft mb-5">
                   Votre avis est enregistré. Vous pouvez en laisser d'autres au fil de vos essais.
                 </p>
                 <button onClick={() => setOpen(false)} className="btn-primary w-full">Fermer</button>
@@ -94,14 +94,14 @@ export default function FeedbackButton() {
                         aria-label={`${i + 1} sur 5 : ${label}`}
                         aria-pressed={rating === i + 1}
                         className={`flex-1 h-11 rounded-xl border text-sm font-medium transition-colors ${
-                          rating === i + 1 ? 'bg-taupe border-taupe text-white' : 'border-rose/50 hover:border-taupe'
+                          rating === i + 1 ? 'bg-anthracite border-anthracite text-white' : 'border-line hover:border-taupe'
                         }`}
                       >
                         {i + 1}
                       </button>
                     ))}
                   </div>
-                  <p className="text-xs text-anthracite/50 mt-1.5 h-4">{rating ? RATINGS[rating - 1] : '1 = très déçue, 5 = j\'adore'}</p>
+                  <p className="text-xs text-soft mt-1.5 h-4">{rating ? RATINGS[rating - 1] : '1 = très déçue, 5 = j\'adore'}</p>
                 </div>
                 <div>
                   <label htmlFor="feedback-message" className="label">Qu'est-ce qui vous plaît, ou qu'il faudrait changer ?</label>
@@ -110,7 +110,7 @@ export default function FeedbackButton() {
                 </div>
                 {!user && (
                   <div>
-                    <label htmlFor="feedback-name" className="label">Votre nom <span className="text-anthracite/40 normal-case">(facultatif)</span></label>
+                    <label htmlFor="feedback-name" className="label">Votre nom <span className="text-soft">(facultatif)</span></label>
                     <input id="feedback-name" className="input" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
                   </div>
                 )}

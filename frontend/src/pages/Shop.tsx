@@ -40,8 +40,8 @@ export default function Shop() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10">
-      <h1 className="font-serif text-4xl mb-2">Boutique</h1>
-      <p className="text-anthracite/60 mb-8">Produits sélectionnés par nos professionnelles</p>
+      <h1 className="text-3xl md:text-4xl mb-2">Boutique</h1>
+      <p className="text-soft mb-8">Produits sélectionnés par nos professionnelles</p>
 
       <div className="flex flex-col sm:flex-row gap-4 mb-8">
         {/* Filtres catégorie */}
@@ -52,8 +52,8 @@ export default function Shop() {
               onClick={() => setCategory(c.value)}
               className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-all ${
                 category === c.value
-                  ? 'bg-taupe text-white border-taupe'
-                  : 'bg-white border-rose/50 text-anthracite hover:border-taupe'
+                  ? 'bg-anthracite text-white border-anthracite'
+                  : 'bg-white border-line text-anthracite hover:border-taupe'
               }`}
             >
               {c.label}
@@ -77,17 +77,17 @@ export default function Shop() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => (
             <div key={i} className="card animate-pulse">
-              <div className="aspect-square bg-rose/30" />
+              <div className="aspect-square bg-fog" />
               <div className="p-4 space-y-2">
-                <div className="h-4 bg-rose/30 rounded w-3/4" />
-                <div className="h-3 bg-rose/20 rounded w-1/2" />
+                <div className="h-4 bg-fog rounded w-3/4" />
+                <div className="h-3 bg-fog rounded w-1/2" />
               </div>
             </div>
           ))}
         </div>
       ) : products.length === 0 ? (
-        <div className="text-center py-16 text-anthracite/40">
-          <p className="font-serif text-2xl mb-2">Aucun produit</p>
+        <div className="text-center py-16 text-soft">
+          <p className="text-2xl mb-2">Aucun produit</p>
           <p className="text-sm">Revenez bientôt, de nouveaux produits arrivent !</p>
         </div>
       ) : (

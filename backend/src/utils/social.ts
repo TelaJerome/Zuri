@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 // Accepte « pseudo », « @pseudo » ou un lien de profil, et ne garde que le pseudo
-function cleanHandle(value: string, host: RegExp) {
+export function cleanHandle(value: string, host: RegExp) {
   return value
     .trim()
     .replace(host, '')
@@ -14,6 +14,12 @@ export const instagramSchema = z
   .string()
   .transform((v) => cleanHandle(v, /^(https?:\/\/)?(www\.)?instagram\.com\//i))
   .refine((v) => v === '' || /^[A-Za-z0-9._]{1,30}$/.test(v), 'Pseudo Instagram invalide')
+
+export const tiktokSchema = z
+  .string()
+  .transform((v) => cleanHandle(v, /^(https?:\/\/)?(www\.|m\.)?tiktok\.com\//i))
+  // Les liens courts (vm.tiktok.com/…) ne contiennent pas le pseudo
+  .refine((v) => v === '' || (/^[A-Za-z0-9._]{2,24}$/.test(v) && !/tiktok\.com$/i.test(v)), 'Pseudo TikTok invalide')
 
 export const snapchatSchema = z
   .string()

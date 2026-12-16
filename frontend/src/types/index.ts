@@ -37,6 +37,21 @@ export interface ProProfile {
   lat?: number | null
   lng?: number | null
   photoUrl?: string
+  // Photos de son travail, affichées sur sa fiche
+  gallery?: string[]
+  // Pseudos facultatifs, affichés sur sa fiche
+  instagram?: string | null
+  tiktok?: string | null
+  snapchat?: string | null
+  // Acompte facultatif ; paypalMe n'est reçu que par la pro elle-même
+  depositEnabled?: boolean
+  paypalMe?: string | null
+  depositValue?: number | null
+  depositPercent?: boolean
+  depositHours?: number
+  depositTerms?: string | null
+  // Dans la liste des pros : disponibilités à partir de demain
+  nextDays?: { date: string; morning: boolean; afternoon: boolean }[]
   // Facultatifs et absents des réponses publiques : seuls la pro et l'admin les reçoivent
   siret?: string | null
   siretVerified?: boolean
@@ -80,6 +95,11 @@ export interface Appointment {
   endTime: string
   status: AppointmentStatus
   notes?: string
+  // Acompte annoncé à la réservation ; le lien n'existe que pour la cliente, tant que c'est en attente
+  depositAmount?: number | null
+  depositDueAt?: string | null
+  depositTerms?: string | null
+  depositUrl?: string | null
   service?: Service
   pro?: ProProfile
   client?: User

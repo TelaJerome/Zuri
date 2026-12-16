@@ -78,6 +78,20 @@ model ProProfile {
   lat            Float?
   lng            Float?
   photoUrl       String?
+  // Photos de son travail, affichées en haut de sa fiche
+  gallery        String[]    @default([])
+  // Pseudos facultatifs, affichés sur sa fiche
+  instagram      String?
+  tiktok         String?
+  snapchat       String?
+  // Acompte facultatif, payé directement à la pro par PayPal
+  depositEnabled Boolean     @default(false)
+  paypalMe       String?
+  // En euros, ou en % du prix si depositPercent
+  depositValue   Float?
+  depositPercent Boolean     @default(false)
+  depositHours   Int         @default(24)
+  depositTerms   String?
   // Facultatif, jamais montré aux clientes (seulement à la pro et à l'admin)
   siret          String?     @unique
   siretVerified  Boolean     @default(false)
@@ -145,6 +159,10 @@ model Appointment {
   endTime   String
   status    AppointmentStatus @default(PENDING)
   notes     String?
+  // Acompte tel qu'annoncé à la réservation ; vide si la pro n'en demandait pas
+  depositAmount Float?
+  depositDueAt  DateTime?
+  depositTerms  String?
   createdAt DateTime          @default(now())
 }
 

@@ -27,19 +27,19 @@ export default function AdminDashboard() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-10">
-      <h1 className="font-serif text-4xl mb-8">Espace administration</h1>
+      <h1 className="text-3xl md:text-4xl mb-8">Espace administration</h1>
 
       <div className="card overflow-hidden">
-        <div className="px-6 py-4 border-b border-rose/20">
-          <h2 className="font-serif text-xl">Professionnelles inscrites ({pros.length})</h2>
+        <div className="px-6 py-4 border-b border-line">
+          <h2 className="text-lg font-semibold">Professionnelles inscrites ({pros.length})</h2>
         </div>
 
         {loading ? (
           <div className="p-6 animate-pulse space-y-3">
-            {[...Array(4)].map((_, i) => <div key={i} className="h-16 bg-rose/20 rounded-xl" />)}
+            {[...Array(4)].map((_, i) => <div key={i} className="h-16 bg-fog rounded-xl" />)}
           </div>
         ) : (
-          <div className="divide-y divide-rose/10">
+          <div className="divide-y divide-line">
             {pros.map((pro) => (
               <div key={pro.id} className="px-6 py-4 flex items-center gap-4">
                 <div className="flex-1">
@@ -49,13 +49,13 @@ export default function AdminDashboard() {
                       {pro.isActive ? 'Actif' : 'Suspendu'}
                     </span>
                   </div>
-                  <p className="text-xs text-anthracite/50">{(pro as any).user?.email} · {pro.city}</p>
-                  <p className="text-xs text-anthracite/50 font-mono mt-0.5">
+                  <p className="text-xs text-soft">{(pro as any).user?.email} · {pro.city}</p>
+                  <p className="text-xs text-soft font-mono mt-0.5">
                     SIRET : {pro.siret || <span className="italic">non renseigné</span>}{' '}
                     {pro.siret && (pro.siretVerified ? (
                       <span className="text-green-600">✓ Vérifié</span>
                     ) : (
-                      <button onClick={() => verifySiret(pro.id)} className="text-taupe underline ml-1">
+                      <button onClick={() => verifySiret(pro.id)} className="text-gold underline ml-1">
                         Vérifier
                       </button>
                     ))}
@@ -78,23 +78,23 @@ export default function AdminDashboard() {
       </div>
 
       <div className="card overflow-hidden mt-8">
-        <div className="px-6 py-4 border-b border-rose/20 flex items-baseline justify-between gap-4">
-          <h2 className="font-serif text-xl">Avis reçus ({feedback.length})</h2>
+        <div className="px-6 py-4 border-b border-line flex items-baseline justify-between gap-4">
+          <h2 className="text-lg font-semibold">Avis reçus ({feedback.length})</h2>
           {feedback.length > 0 && (
-            <span className="text-sm text-anthracite/60">
+            <span className="text-sm text-soft">
               Moyenne : {(feedback.reduce((sum, f) => sum + f.rating, 0) / feedback.length).toFixed(1).replace('.', ',')} / 5
             </span>
           )}
         </div>
         {feedback.length === 0 ? (
-          <p className="p-6 text-sm text-anthracite/50">Aucun avis pour l'instant.</p>
+          <p className="p-6 text-sm text-soft">Aucun avis pour l'instant.</p>
         ) : (
-          <div className="divide-y divide-rose/10">
+          <div className="divide-y divide-line">
             {feedback.map((f) => (
               <div key={f.id} className="px-6 py-4">
                 <p className="text-sm">
                   <span className="font-medium">{f.rating} / 5</span>
-                  <span className="text-anthracite/50">
+                  <span className="text-soft">
                     {' · '}{f.user?.proProfile?.name || f.user?.name || f.user?.email || f.name || 'Visiteuse'}
                     {f.user?.role === 'PRO' && ' (pro)'}
                     {f.user?.role === 'CLIENT' && ' (cliente)'}
@@ -102,7 +102,7 @@ export default function AdminDashboard() {
                     {f.page && ` · page ${f.page}`}
                   </span>
                 </p>
-                {f.message && <p className="text-sm text-anthracite/80 mt-1 whitespace-pre-wrap break-words">{f.message}</p>}
+                {f.message && <p className="text-sm text-soft mt-1 whitespace-pre-wrap break-words">{f.message}</p>}
               </div>
             ))}
           </div>

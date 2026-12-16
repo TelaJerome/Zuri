@@ -1,95 +1,106 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import api from '../lib/api'
+import { HERO_PHOTO, PRO_PHOTO, SHOP_PHOTO, SPECIALTY_PHOTOS } from '../lib/photos'
+import { ProProfile } from '../types'
+import { LABELS, SPECIALTIES } from '../components/ui/SpecialtyBadge'
+import SearchBar from '../components/pro/SearchBar'
+import ProCard from '../components/pro/ProCard'
 
-const SPECIALTIES = [
-  { label: 'Coiffure', emoji: '✂️', path: '/professionnelles?specialty=COIFFURE' },
-  { label: 'Esthétique', emoji: '🌸', path: '/professionnelles?specialty=ESTHETIQUE' },
-  { label: 'Nail Art', emoji: '💅', path: '/professionnelles?specialty=NAIL_ART' },
-  { label: 'Massage', emoji: '🕯️', path: '/professionnelles?specialty=MASSAGE' },
-  { label: 'Maquillage', emoji: '💄', path: '/professionnelles?specialty=MAQUILLAGE' },
-]
+const FADE = '[mask-image:linear-gradient(#000_62%,transparent)] md:[mask-image:linear-gradient(90deg,transparent,#000_40%)]'
+const wrap = 'max-w-6xl mx-auto px-5 md:px-6'
+const title = 'text-3xl md:text-[2.5rem] leading-tight'
 
 export default function Home() {
+  const [pros, setPros] = useState<ProProfile[]>([])
+
+  useEffect(() => {
+    // Sans réponse du serveur, l'accueil s'affiche simplement sans cette partie
+    api.get<ProProfile[]>('/pros').then(({ data }) => setPros(data.slice(0, 6))).catch(() => {})
+  }, [])
+
   return (
     <div>
-      {/* Hero */}
-      <section className="bg-cream">
-        <div className="max-w-6xl mx-auto px-4 py-20 md:py-32 grid md:grid-cols-2 gap-12 items-center">
-          <div>
-            <h1 className="font-serif text-5xl md:text-6xl text-anthracite leading-tight mb-6">
-              Zuri —<br />
-              <em className="text-taupe not-italic">entre de bonnes mains</em>
-            </h1>
-            <p className="text-anthracite/60 text-lg leading-relaxed mb-8 font-light">
-              Découvrez des professionnelles passionnées près de chez vous et réservez votre soin en quelques clics.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Link to="/professionnelles" className="btn-primary text-base px-8 py-3">
-                Trouver une professionnelle
-              </Link>
-              <Link to="/inscription?role=pro" className="btn-secondary text-base px-8 py-3">
-                Rejoindre la plateforme
-              </Link>
-            </div>
-          </div>
-          <div className="hidden md:block">
-            <div className="aspect-square rounded-3xl bg-rose/50 flex items-center justify-center">
-              <span className="text-9xl">🌸</span>
-            </div>
-          </div>
+      <section className="relative bg-[#E7B7BC] overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-[330px] md:h-auto md:inset-y-0 md:left-[44%]">
+          <img src={HERO_PHOTO} alt="" className={`w-full h-full object-cover object-[50%_22%] ${FADE}`} />
+        </div>
+        <div className={`${wrap} relative pt-[300px] pb-8 md:py-14 md:min-h-[min(600px,78vh)] flex flex-col justify-center`}>
+          <h1 className="text-[2.5rem] md:text-[clamp(3rem,5.4vw,4.3rem)] leading-[1.04] max-w-[11ch]">
+            Votre beauté, entre de bonnes mains
+          </h1>
+          <p className="md:text-lg mt-3 md:mt-5 mb-6 md:mb-8 max-w-[36ch]">
+            Trouvez une professionnelle près de chez vous et réservez en ligne, à toute heure.
+          </p>
+          <SearchBar />
         </div>
       </section>
 
-      {/* Spécialités */}
-      <section className="max-w-6xl mx-auto px-4 py-16">
-        <h2 className="font-serif text-3xl text-center mb-10">Explorez par spécialité</h2>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <section className={`${wrap} py-14 md:py-20`}>
+        <h2 className={`${title} mb-8`}>De quoi avez-vous envie ?</h2>
+        <div className="flex md:grid md:grid-cols-5 gap-4 overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 pb-2 snap-x scroll-px-5 md:scroll-px-0 no-scrollbar">
           {SPECIALTIES.map((s) => (
-            <Link
-              key={s.label}
-              to={s.path}
-              className="card p-6 text-center hover:shadow-md transition-shadow group"
-            >
-              <div className="text-4xl mb-3">{s.emoji}</div>
-              <span className="text-sm font-medium text-anthracite group-hover:text-taupe transition-colors">
-                {s.label}
-              </span>
+            <Link key={s} to={`/professionnelles?specialty=${s}`} className="group shrink-0 w-[42%] md:w-auto snap-start">
+              <div className="aspect-[3/4] rounded-xl overflow-hidden bg-fog mb-3">
+                <img src={SPECIALTY_PHOTOS[s]} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+              </div>
+              <span className="text-[17px] font-medium">{LABELS[s]}</span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Comment ça marche */}
-      <section className="bg-rose/20 py-16">
-        <div className="max-w-6xl mx-auto px-4">
-          <h2 className="font-serif text-3xl text-center mb-12">Comment ça marche ?</h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              { step: '1', title: 'Recherchez', desc: 'Parcourez les profils de professionnelles par spécialité ou ville.' },
-              { step: '2', title: 'Réservez', desc: 'Choisissez votre prestation, votre date et votre créneau directement en ligne.' },
-              { step: '3', title: 'Profitez', desc: 'Rendez-vous confirmé, il ne vous reste plus qu\'à vous détendre !' },
-            ].map((item) => (
-              <div key={item.step} className="text-center">
-                <div className="w-12 h-12 bg-taupe text-white rounded-full flex items-center justify-center font-serif text-xl mx-auto mb-4">
-                  {item.step}
-                </div>
-                <h3 className="font-serif text-xl mb-2">{item.title}</h3>
-                <p className="text-anthracite/60 text-sm leading-relaxed">{item.desc}</p>
-              </div>
-            ))}
+      {pros.length > 0 && (
+        <section className={`${wrap} pb-14 md:pb-20`}>
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <h2 className={title}>Elles prennent soin de vous</h2>
+            <Link to="/professionnelles" className="link">Toutes les voir</Link>
           </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
+            {pros.map((pro) => <ProCard key={pro.id} pro={pro} />)}
+          </div>
+        </section>
+      )}
+
+      <section className="bg-fog py-14 md:py-20">
+        <div className={`${wrap} grid md:grid-cols-3 gap-8 md:gap-10`}>
+          {[
+            ['Recherchez', 'Par prestation, par ville ou directement sur la carte.'],
+            ['Réservez', 'Choisissez un créneau libre, avec ou sans compte.'],
+            ['Profitez', 'Une question avant le rendez-vous ? Écrivez à votre pro.'],
+          ].map(([name, text]) => (
+            <div key={name} className="border-t-2 border-taupe pt-4">
+              <h3 className="text-xl font-medium mb-1">{name}</h3>
+              <p className="text-soft">{text}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* CTA Boutique */}
-      <section className="max-w-6xl mx-auto px-4 py-16">
-        <div className="card p-8 md:p-12 bg-anthracite text-white text-center">
-          <h2 className="font-serif text-3xl mb-4">Découvrez aussi notre boutique</h2>
-          <p className="text-white/60 mb-6 max-w-md mx-auto">
-            Soins, maquillage, accessoires… Les professionnelles partagent leurs produits favoris.
-          </p>
-          <Link to="/boutique" className="inline-block bg-taupe text-white px-8 py-3 rounded-xl font-medium hover:bg-taupe/90 transition-colors">
-            Explorer la boutique
-          </Link>
+      <section className={`${wrap} py-14 md:py-20 grid md:grid-cols-2 gap-8 md:gap-16 items-center`}>
+        <img src={PRO_PHOTO} alt="Coiffeuse qui sèche les cheveux d'une cliente" loading="lazy" className="w-full aspect-[5/4] object-cover rounded-2xl" />
+        <div>
+          <h2 className={title}>Vous êtes professionnelle de la beauté ?</h2>
+          <ul className="my-6 text-soft divide-y divide-line border-b border-line">
+            <li className="py-3">Votre agenda en ligne, avec vos pauses et vos absences</li>
+            <li className="py-3">Vos prestations, vos prix et vos photos</li>
+            <li className="py-3">Vos clientes vous écrivent directement</li>
+            <li className="py-3">Vos produits dans la boutique</li>
+          </ul>
+          <Link to="/inscription?role=pro" className="btn-primary">Créer mon espace pro</Link>
+        </div>
+      </section>
+
+      <section className="bg-anthracite text-white py-14 md:py-20">
+        <div className={`${wrap} grid md:grid-cols-2 gap-8 md:gap-16 items-center`}>
+          <div>
+            <h2 className={title}>La boutique des pros</h2>
+            <p className="text-white/75 mt-4 mb-7 max-w-[44ch]">
+              Les soins, le maquillage et les accessoires proposés par nos professionnelles.
+            </p>
+            <Link to="/boutique" className="btn-mute text-anthracite">Voir la boutique</Link>
+          </div>
+          <img src={SHOP_PHOTO} alt="" loading="lazy" className="w-full aspect-[16/10] object-cover rounded-2xl" />
         </div>
       </section>
     </div>
