@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { format, isValid } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { Appointment, ProProfile, Service, TimeSlot } from '../../types'
@@ -57,9 +57,13 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [booked, setBooked] = useState<Appointment | null>(null)
+  const confirmation = useRef<HTMLDivElement>(null)
 
   // Seule une cliente connectée réserve avec son compte ; les autres donnent leurs coordonnées
   const isClient = user?.role === 'CLIENT'
+
+  // Le formulaire, plus long, disparaît : sans ça, la confirmation se retrouve au-dessus de l'écran
+  useEffect(() => { if (booked) confirmation.current?.scrollIntoView({ block: 'start' }) }, [booked])
 
   // Choisir une autre prestation commence une nouvelle réservation
   useEffect(() => { setBooked(null); setError('') }, [service])
@@ -112,7 +116,7 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
 
   if (booked) {
     return (
-      <div role="status" className="bg-white rounded-2xl p-6 text-center">
+      <div ref={confirmation} role="status" className="bg-white rounded-2xl p-6 text-center scroll-mt-24">
         <div className="w-12 h-12 bg-rose rounded-full flex items-center justify-center mx-auto mb-4">
           <svg className="w-6 h-6 text-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
