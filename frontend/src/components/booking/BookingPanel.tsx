@@ -9,6 +9,7 @@ import BookingCalendar from './BookingCalendar'
 import DepositNotice from './DepositNotice'
 import { formatPrice } from '../../lib/format'
 import { depositFor } from '../../lib/deposit'
+import { TEST_MODE } from '../../lib/testMode'
 
 interface Props {
   pro: ProProfile
@@ -127,7 +128,7 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
         {booked.depositUrl && (
           <div className="mb-4 space-y-3">
             <DepositNotice appointment={booked} proName={pro.name} />
-            {!isClient && (
+            {!isClient && !TEST_MODE && (
               <p className="text-xs text-soft">
                 Sans compte, vous ne retrouverez pas ce bouton plus tard : payez maintenant ou gardez cette page ouverte.
               </p>

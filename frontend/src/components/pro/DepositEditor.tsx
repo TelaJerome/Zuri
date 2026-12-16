@@ -1,5 +1,6 @@
 import { ProProfile } from '../../types'
 import { formatPrice } from '../../lib/format'
+import { TEST_MODE } from '../../lib/testMode'
 
 export interface DepositForm {
   enabled: boolean
@@ -36,6 +37,11 @@ export default function DepositEditor({ value, onChange }: { value: DepositForm;
           La cliente vous paie directement par PayPal. Zuri ne prend rien et ne voit pas le paiement :
           vérifiez votre PayPal avant de confirmer le rendez-vous.
         </p>
+        {TEST_MODE && (
+          <p className="text-sm font-medium mt-2">
+            Version test : vous pouvez essayer ces réglages, mais les clientes ne peuvent pas encore payer.
+          </p>
+        )}
       </div>
 
       <label className="flex items-center gap-3 min-h-[2.75rem] cursor-pointer">
