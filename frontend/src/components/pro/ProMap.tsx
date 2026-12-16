@@ -1,16 +1,13 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import { Circle, MapContainer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ProProfile } from '../../types'
+import { Coords, hasPosition } from '../../lib/geo'
 import { LABELS } from '../ui/SpecialtyBadge'
+import BaseMap from './BaseMap'
 import { formatPrice } from '../../lib/format'
-
-export type Coords = [number, number]
-type LocatedPro = ProProfile & { lat: number; lng: number }
-
-export const hasPosition = (p: ProProfile): p is LocatedPro => typeof p.lat === 'number' && typeof p.lng === 'number'
 
 const userIcon = L.divIcon({
   className: '',
@@ -49,10 +46,7 @@ export default function ProMap({ pros, around, visible }: Props) {
   return (
     // isolate : les boutons de la carte restent sous le menu et les fenêtres
     <MapContainer center={[46.6, 2.4]} zoom={6} scrollWheelZoom={false} className="w-full h-full isolate">
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      <BaseMap />
       <Framing points={located.map((p) => [p.lat, p.lng])} around={around} visible={visible} />
       {around && (
         <>

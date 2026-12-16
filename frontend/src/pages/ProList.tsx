@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import L from 'leaflet'
 import api, { DEMO_MODE } from '../lib/api'
 import { ProProfile, Specialty } from '../types'
 import ProRow from '../components/pro/ProRow'
-import ProMap, { Coords, hasPosition } from '../components/pro/ProMap'
+import { Coords, hasPosition } from '../lib/geo'
 import { LABELS, SPECIALTIES } from '../components/ui/SpecialtyBadge'
+
+// Chargée à part : la carte est lourde et seule cette page s'en sert
+const ProMap = lazy(() => import('../components/pro/ProMap'))
 
 // Recherche : liste et carte côte à côte (l'une ou l'autre sur téléphone)
 export default function ProList() {
@@ -127,7 +130,9 @@ export default function ProList() {
         </div>
 
         <div className={`${showMap ? '' : 'hidden'} md:block md:sticky md:top-16 h-[calc(100dvh-10.5rem)] md:h-[calc(100dvh-4rem)] bg-fog`}>
-          <ProMap pros={results} around={position && { center: position, radius }} visible={showMap || window.innerWidth >= 768} />
+          <Suspense fallback={null}>
+            <ProMap pros={results} around={position && { center: position, radius }} visible={showMap || window.innerWidth >= 768} />
+          </Suspense>
         </div>
       </div>
 

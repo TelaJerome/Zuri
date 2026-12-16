@@ -97,11 +97,6 @@
   }
 }
 
-/* Carte discrète, pour que les prix et les pros ressortent */
-.leaflet-tile-pane {
-  filter: grayscale(1) contrast(0.92) brightness(1.06);
-}
-
 .price-pin {
   @apply bg-white rounded-full shadow-md text-anthracite text-center font-semibold whitespace-nowrap;
   font: 600 13px/30px 'DM Sans', sans-serif;
@@ -113,4 +108,9 @@
 
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+.leaflet-container .leaflet-control-attribution {
+  font-size: 9px;
+  white-space: nowrap;
 }
