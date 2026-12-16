@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import api from '../../lib/api'
-import { ProProfile } from '../../types'
+import { Feedback, ProProfile } from '../../types'
 
 export default function AdminDashboard() {
   const [pros, setPros] = useState<ProProfile[]>([])
   const [loading, setLoading] = useState(true)
+  const [feedback, setFeedback] = useState<Feedback[]>([])
 
   useEffect(() => {
     api.get<ProProfile[]>('/admin/pros').then(({ data }) => {
       setPros(data)
       setLoading(false)
     })
+    api.get<Feedback[]>('/admin/feedback').then(({ data }) => setFeedback(data)).catch(() => {})
   }, [])
 
   async function toggleStatus(id: string, isActive: boolean) {
@@ -69,6 +71,38 @@ export default function AdminDashboard() {
                 >
                   {pro.isActive ? 'Suspendre' : 'Réactiver'}
                 </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="card overflow-hidden mt-8">
+        <div className="px-6 py-4 border-b border-rose/20 flex items-baseline justify-between gap-4">
+          <h2 className="font-serif text-xl">Avis reçus ({feedback.length})</h2>
+          {feedback.length > 0 && (
+            <span className="text-sm text-anthracite/60">
+              Moyenne : {(feedback.reduce((sum, f) => sum + f.rating, 0) / feedback.length).toFixed(1).replace('.', ',')} / 5
+            </span>
+          )}
+        </div>
+        {feedback.length === 0 ? (
+          <p className="p-6 text-sm text-anthracite/50">Aucun avis pour l'instant.</p>
+        ) : (
+          <div className="divide-y divide-rose/10">
+            {feedback.map((f) => (
+              <div key={f.id} className="px-6 py-4">
+                <p className="text-sm">
+                  <span className="font-medium">{f.rating} / 5</span>
+                  <span className="text-anthracite/50">
+                    {' · '}{f.user?.proProfile?.name || f.user?.name || f.user?.email || f.name || 'Visiteuse'}
+                    {f.user?.role === 'PRO' && ' (pro)'}
+                    {f.user?.role === 'CLIENT' && ' (cliente)'}
+                    {' · '}{new Date(f.createdAt).toLocaleDateString('fr-FR')}
+                    {f.page && ` · page ${f.page}`}
+                  </span>
+                </p>
+                {f.message && <p className="text-sm text-anthracite/80 mt-1 whitespace-pre-wrap break-words">{f.message}</p>}
               </div>
             ))}
           </div>

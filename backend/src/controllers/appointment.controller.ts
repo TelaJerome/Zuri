@@ -42,7 +42,7 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
   }
 
   const service = await prisma.service.findUnique({ where: { id: serviceId } })
-  if (!service || service.proId !== proId) {
+  if (!service || !service.isActive || service.proId !== proId) {
     res.status(400).json({ message: 'Prestation introuvable' })
     return
   }

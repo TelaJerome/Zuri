@@ -60,6 +60,7 @@ model User {
   orders        Order[]
   conversations Conversation[] @relation("ClientConversations")
   messages      Message[]      @relation("SentMessages")
+  feedback      Feedback[]
 }
 
 model ProProfile {
@@ -91,6 +92,7 @@ model ProProfile {
   appointments     Appointment[]     @relation("ProAppointments")
   products         Product[]
   conversations    Conversation[]
+  photos           Photo[]
 }
 
 model Service {
@@ -101,6 +103,9 @@ model Service {
   price           Float
   durationMinutes Int
   description     String?
+  photoUrl        String?
+  // false = retirée par la pro, mais gardée car des rendez-vous y font référence
+  isActive        Boolean    @default(true)
 
   appointments Appointment[]
 }
@@ -209,4 +214,26 @@ model Message {
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+// Photos envoyées par les pros (profil, prestations, produits), servies sur /uploads/:id
+model Photo {
+  id        String     @id @default(cuid())
+  proId     String
+  pro       ProProfile @relation(fields: [proId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  createdAt DateTime   @default(now())
+}
+
+// Avis laissés pendant la version test
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String?
+  rating    Int
+  message   String
+  page      String?
+  createdAt DateTime @default(now())
 }

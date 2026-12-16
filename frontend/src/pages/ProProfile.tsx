@@ -105,8 +105,11 @@ export default function ProProfilePage() {
               <h2 className="font-serif text-2xl mb-4">Prestations</h2>
               <div className="space-y-3">
                 {pro.services.map((s) => (
-                  <div key={s.id} className="card px-5 py-4 flex items-center justify-between">
-                    <div>
+                  <div key={s.id} className="card px-5 py-4 flex items-center gap-4">
+                    {s.photoUrl && (
+                      <img src={s.photoUrl} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
+                    )}
+                    <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm">{s.name}</p>
                       <p className="text-xs text-anthracite/50">{s.durationMinutes} min</p>
                       {s.description && <p className="text-xs text-anthracite/50 mt-0.5">{s.description}</p>}

@@ -170,7 +170,16 @@ export async function login(req: Request, res: Response) {
 export async function getMe(req: Request & { user?: { userId: string; role: string } }, res: Response) {
   const user = await prisma.user.findUnique({
     where: { id: req.user!.userId },
-    include: { proProfile: { include: { services: true } } },
+    // Tout ce que l'espace pro modifie : un champ oublié ici serait effacé au prochain enregistrement
+    include: {
+      proProfile: {
+        include: {
+          services: { where: { isActive: true } },
+          availabilities: true,
+          unavailableDates: { orderBy: { startDate: 'asc' } },
+        },
+      },
+    },
   })
   if (!user) {
     res.status(404).json({ message: 'Utilisateur introuvable' })

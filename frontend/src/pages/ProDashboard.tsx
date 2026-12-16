@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import api from '../lib/api'
+import { resizeImage } from '../lib/image'
 import { Appointment, Availability, ProProfile, Product, Service, UnavailablePeriod } from '../types'
 import { useAuthStore } from '../lib/store'
 import { LABELS } from '../components/ui/SpecialtyBadge'
@@ -16,12 +17,14 @@ export default function ProDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [profile, setProfile] = useState<ProProfile | null>(user?.proProfile || null)
   const [products, setProducts] = useState<Product[]>([])
+  // L'éditeur n'est affiché qu'avec le profil à jour : enregistrer une copie ancienne effacerait des données
+  const [profileState, setProfileState] = useState<'loading' | 'ready' | 'error'>('loading')
   const openConversation = useOpenConversation()
 
   useEffect(() => {
     api.get('/auth/me')
-      .then(({ data }) => { if (data.proProfile) setProfile(data.proProfile) })
-      .catch(() => { if (user?.proProfile) setProfile(user.proProfile) })
+      .then(({ data }) => { setProfile(data.proProfile); setProfileState('ready') })
+      .catch(() => setProfileState('error'))
 
     api.get<Appointment[]>('/appointments/pro')
       .then(({ data }) => setAppointments(data))
@@ -156,13 +159,22 @@ export default function ProDashboard() {
       )}
 
       {/* Profile + Prestations */}
-      {tab === 'profile' && profile && (
-        <ProfileEditor profile={profile} onSave={handleProfileSave} />
+      {tab === 'profile' && profileState !== 'ready' && (
+        <p className="text-center py-16 text-sm text-anthracite/50">
+          {profileState === 'loading' ? 'Chargement de votre profil…' : 'Votre profil n\'a pas pu être chargé. Rechargez la page.'}
+        </p>
+      )}
+      {tab === 'profile' && profileState === 'ready' && profile && (
+        <ProfileEditor
+          profile={profile}
+          onSave={handleProfileSave}
+          onPhotoChange={(photoUrl) => setProfile(p => p && { ...p, photoUrl })}
+        />
       )}
 
       {/* Products */}
       {tab === 'products' && (
-        <ProductsManager initialProducts={products} />
+        <ProductsManager products={products} setProducts={setProducts} />
       )}
     </div>
   )
@@ -173,25 +185,42 @@ export default function ProDashboard() {
 function PhotoUpload({
   current,
   onSelect,
+  endpoint = '/pros/me/images',
   size = 'lg',
   label = 'Changer la photo',
 }: {
   current?: string | null
   onSelect: (url: string) => void
+  // /pros/me/photo remplace la photo de profil ; /pros/me/images renvoie seulement l'adresse de l'image
+  endpoint?: '/pros/me/photo' | '/pros/me/images'
   size?: 'sm' | 'lg'
   label?: string
 }) {
   const ref = useRef<HTMLInputElement>(null)
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
+    // Permet de rechoisir le même fichier après une erreur
+    e.target.value = ''
     if (!file) return
-    const url = URL.createObjectURL(file)
-    onSelect(url)
-    // En mode réel : upload vers le backend
-    const formData = new FormData()
-    formData.append('photo', file)
-    api.post('/pros/me/photo', formData).then(({ data }) => onSelect(data.photoUrl)).catch(() => {})
+    setUploading(true)
+    setError('')
+    try {
+      const image = await resizeImage(file).catch(() => {
+        throw new Error('Image illisible : essayez une photo JPG ou PNG.')
+      })
+      const formData = new FormData()
+      formData.append('photo', image, 'photo.jpg')
+      const { data } = await api.post<{ photoUrl: string }>(endpoint, formData)
+      onSelect(data.photoUrl)
+    } catch (err: any) {
+      setError(err.response ? err.response.data?.message || 'L\'envoi a échoué, réessayez.' : err.message)
+    } finally {
+      setUploading(false)
+    }
   }
 
   const sz = size === 'lg' ? 'w-28 h-28' : 'w-16 h-16'
@@ -204,7 +233,7 @@ function PhotoUpload({
         onClick={() => ref.current?.click()}
       >
         {current ? (
-          <img src={current} alt="Photo de profil" className="w-full h-full object-cover" />
+          <img src={current} alt="" className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
             <svg className={`${iconSz} text-taupe/40`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -221,9 +250,10 @@ function PhotoUpload({
           </svg>
         </div>
       </div>
-      <button type="button" onClick={() => ref.current?.click()} className="text-xs text-taupe hover:underline font-medium">
-        {label}
+      <button type="button" disabled={uploading} onClick={() => ref.current?.click()} className="text-xs text-taupe hover:underline font-medium">
+        {uploading ? 'Envoi…' : label}
       </button>
+      {error && <p role="alert" className="text-xs text-red-600 text-center max-w-[10rem]">{error}</p>}
       <input ref={ref} type="file" accept="image/*" className="hidden" onChange={handleFile} />
     </div>
   )
@@ -231,7 +261,12 @@ function PhotoUpload({
 
 // ─── Profile Editor ───────────────────────────────────────────────────────────
 
-function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: ProProfile) => void }) {
+function ProfileEditor({ profile, onSave, onPhotoChange }: {
+  profile: ProProfile
+  onSave: (p: ProProfile) => void
+  // La photo est enregistrée dès l'envoi, sans attendre le bouton « Enregistrer »
+  onPhotoChange: (photoUrl: string) => void
+}) {
   const [form, setForm] = useState({
     name: profile.name,
     bio: profile.bio || '',
@@ -245,10 +280,11 @@ function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: P
   const [located, setLocated] = useState('')
   const [services, setServices] = useState<Service[]>(profile.services || [])
   const [availabilities, setAvailabilities] = useState<Availability[]>(
-    (profile as any).availabilities || []
+    profile.availabilities || []
   )
   const [unavailablePeriods, setUnavailablePeriods] = useState<UnavailablePeriod[]>(
-    profile.unavailableDates || []
+    // L'API renvoie des dates complètes, les champs de date attendent AAAA-MM-JJ
+    (profile.unavailableDates || []).map(p => ({ ...p, startDate: p.startDate.slice(0, 10), endDate: p.endDate.slice(0, 10) }))
   )
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -334,6 +370,10 @@ function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: P
       setSaveError(`${DAYS[invalidDay]} : ${dayError(invalidDay)}`)
       return
     }
+    if (services.some(s => s.name.trim().length < 2 || !(s.price > 0))) {
+      setSaveError('Chaque prestation doit avoir un nom et un prix.')
+      return
+    }
     setSaving(true)
     try {
       const { data: savedProfile } = await api.put<ProProfile & { located: string | null }>('/pros/me/profile', {
@@ -341,9 +381,13 @@ function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: P
         siret: form.siret,
       })
       if (savedProfile.located) setLocated(savedProfile.located)
-      await api.put('/pros/me/services', services.map(s => ({
+      const { data: savedServices } = await api.put<Service[]>('/pros/me/services', services.map(s => ({
+        id: s.id.startsWith('new-') ? undefined : s.id,
         name: s.name, price: s.price, durationMinutes: s.durationMinutes, description: s.description,
+        photoUrl: s.photoUrl,
       })))
+      // Les nouvelles prestations reçoivent leur identifiant définitif
+      setServices(savedServices)
       await api.put('/pros/me/availabilities', availabilities.map(a => ({
         dayOfWeek: a.dayOfWeek, startTime: a.startTime, endTime: a.endTime,
       })))
@@ -352,7 +396,7 @@ function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: P
       })))
       const updated = {
         ...profile, ...form, lat: savedProfile.lat, lng: savedProfile.lng,
-        services, availabilities, unavailableDates: unavailablePeriods,
+        services: savedServices, availabilities, unavailableDates: unavailablePeriods,
       }
       onSave(updated)
       setSaved(true)
@@ -372,7 +416,8 @@ function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: P
         <h2 className="font-serif text-xl mb-5">Photo de profil</h2>
         <PhotoUpload
           current={form.photoUrl}
-          onSelect={(url) => setForm(f => ({ ...f, photoUrl: url }))}
+          onSelect={(url) => { setForm(f => ({ ...f, photoUrl: url })); onPhotoChange(url) }}
+          endpoint="/pros/me/photo"
           size="lg"
           label="Cliquer pour changer la photo"
         />
@@ -460,7 +505,7 @@ function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: P
                   {/* Photo prestation */}
                   <div className="flex-shrink-0">
                     <PhotoUpload
-                      current={(service as any).photoUrl}
+                      current={service.photoUrl}
                       onSelect={(url) => handleServicePhoto(i, url)}
                       size="sm"
                       label="Photo"
@@ -692,42 +737,46 @@ function ProfileEditor({ profile, onSave }: { profile: ProProfile; onSave: (p: P
 
 // ─── Products Manager ─────────────────────────────────────────────────────────
 
-function ProductsManager({ initialProducts }: { initialProducts: Product[] }) {
-  const [products, setProducts] = useState<Product[]>(initialProducts)
+function ProductsManager({ products, setProducts }: {
+  products: Product[]
+  setProducts: React.Dispatch<React.SetStateAction<Product[]>>
+}) {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ name: '', category: 'SOIN', price: '', stock: '', description: '', photoUrl: '' })
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   async function create() {
-    setSaving(true)
-    const newProduct: Product = {
-      id: `local-${Date.now()}`,
-      proId: '',
-      name: form.name,
-      category: form.category as any,
-      price: parseFloat(form.price),
-      stock: parseInt(form.stock),
-      description: form.description,
-      photoUrl: form.photoUrl || undefined,
-      isActive: true,
+    if (form.name.trim().length < 2 || !(parseFloat(form.price) > 0)) {
+      setError('Le produit doit avoir un nom et un prix.')
+      return
     }
+    setError('')
+    setSaving(true)
     try {
       const { data } = await api.post<Product>('/products', {
         name: form.name, category: form.category,
-        price: parseFloat(form.price), stock: parseInt(form.stock), description: form.description,
+        price: parseFloat(form.price), stock: parseInt(form.stock) || 0, description: form.description,
+        photoUrl: form.photoUrl || undefined,
       })
       setProducts(p => [data, ...p])
-    } catch {
-      setProducts(p => [newProduct, ...p])
+      setShowForm(false)
+      setForm({ name: '', category: 'SOIN', price: '', stock: '', description: '', photoUrl: '' })
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'L\'ajout a échoué, réessayez.')
+    } finally {
+      setSaving(false)
     }
-    setShowForm(false)
-    setForm({ name: '', category: 'SOIN', price: '', stock: '', description: '', photoUrl: '' })
-    setSaving(false)
   }
 
-  function remove(id: string) {
-    api.delete(`/products/${id}`).catch(() => {})
-    setProducts(p => p.filter(x => x.id !== id))
+  async function remove(id: string) {
+    setError('')
+    try {
+      await api.delete(`/products/${id}`)
+      setProducts(p => p.filter(x => x.id !== id))
+    } catch {
+      setError('La suppression a échoué, réessayez.')
+    }
   }
 
   return (
@@ -738,6 +787,8 @@ function ProductsManager({ initialProducts }: { initialProducts: Product[] }) {
           + Ajouter un produit
         </button>
       </div>
+
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {showForm && (
         <div className="card p-5 space-y-4">

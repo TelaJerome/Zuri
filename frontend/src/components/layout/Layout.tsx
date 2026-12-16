@@ -1,15 +1,23 @@
 import { Outlet } from 'react-router-dom'
 import Navbar from './Navbar'
 import Footer from './Footer'
+import FeedbackButton from './FeedbackButton'
+import { TEST_MODE } from '../../lib/testMode'
 
 export default function Layout() {
   return (
     <div className="min-h-screen flex flex-col">
+      {TEST_MODE && (
+        <p className="bg-anthracite text-white text-xs text-center px-4 py-2">
+          <strong className="font-semibold">Version test</strong> : les rendez-vous et les commandes ne sont pas réels.
+        </p>
+      )}
       <Navbar />
       <main className="flex-1">
         <Outlet />
       </main>
       <Footer />
+      {TEST_MODE && <FeedbackButton />}
     </div>
   )
 }

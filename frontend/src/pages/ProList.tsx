@@ -50,7 +50,7 @@ export default function ProList() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10">
-      <div className="flex items-end justify-between mb-2">
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-2">
         <h1 className="font-serif text-4xl">Nos professionnelles</h1>
         {/* Toggle liste / carte */}
         <div className="flex items-center bg-rose/30 rounded-xl p-1 gap-1">

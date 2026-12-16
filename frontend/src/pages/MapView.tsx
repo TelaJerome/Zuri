@@ -166,7 +166,7 @@ export default function MapView() {
   const located = filtered.filter(hasPosition)
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)]">
+    <div className="flex flex-col h-[calc(100dvh-110px)] md:h-[calc(100vh-64px)]">
       {/* Barre de contrôles */}
       <div className="bg-white border-b border-rose/30 px-4 py-3 flex flex-wrap items-center gap-3 z-10">
         {/* Toggle liste / carte */}

@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import { z } from 'zod'
 import { AuthRequest } from '../middleware/auth.middleware'
 import prisma from '../lib/prisma'
+import { deletePhoto, photoUrlSchema, storePhoto } from '../lib/photos'
 
 const productSchema = z.object({
   name: z.string().min(2),
@@ -9,6 +10,7 @@ const productSchema = z.object({
   price: z.number().positive(),
   description: z.string().optional(),
   stock: z.number().int().min(0).default(0),
+  photoUrl: photoUrlSchema,
 })
 
 export async function listProducts(req: Request, res: Response) {
@@ -107,7 +109,12 @@ export async function uploadProductPhoto(req: AuthRequest, res: Response) {
     return
   }
 
-  const photoUrl = `/uploads/${req.file.filename}`
+  const photoUrl = await storePhoto(product.proId, req.file.buffer)
+  if (!photoUrl) {
+    res.status(400).json({ message: 'Format non accepté : choisissez une image JPG, PNG ou WebP' })
+    return
+  }
   await prisma.product.update({ where: { id: req.params.id }, data: { photoUrl } })
+  await deletePhoto(product.proId, product.photoUrl)
   res.json({ photoUrl })
 }
