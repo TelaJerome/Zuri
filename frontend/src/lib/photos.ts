@@ -9,9 +9,10 @@ export const PRO_PHOTO = unsplash('1562322140-8baeececf3df', 1000)
 export const SHOP_PHOTO = unsplash('1596462502278-27bfdc403348', 1000)
 
 export const SPECIALTY_PHOTOS: Record<Specialty, string> = {
-  COIFFURE: unsplash('1652095319417-4bf8a0de1a3d', 600),
-  ESTHETIQUE: unsplash('1778517436057-4ed5f9fe95bd', 600),
-  NAIL_ART: unsplash('1770113810012-7ec454519a53', 600),
-  MASSAGE: unsplash('1643543162426-c3d8d948fe43', 600),
+  // Recadrée sur le visage et les tresses
+  COIFFURE: unsplash('1788500657746-0663965483f7', 600) + '&h=800&crop=focalpoint&fp-x=0.5&fp-y=0.3&fp-z=1.6',
+  ESTHETIQUE: unsplash('1613730317814-1cede28e0151', 600),
+  NAIL_ART: unsplash('1720343409646-960f6dcccae3', 600),
+  MASSAGE: unsplash('1544161515-4ab6ce6db874', 600),
   MAQUILLAGE: unsplash('1669040084821-097235fe53ff', 600),
 }
