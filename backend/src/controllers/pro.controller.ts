@@ -5,6 +5,7 @@ import prisma from '../lib/prisma'
 import { geocode } from '../utils/geocode'
 import { isValidSiret } from '../utils/siret'
 import { PRIVATE_PRO_FIELDS } from '../lib/publicPro'
+import { deletePhoto, photoUrlSchema, storePhoto } from '../lib/photos'
 
 const updateProfileSchema = z.object({
   name: z.string().min(2).optional(),
@@ -21,10 +22,13 @@ const updateProfileSchema = z.object({
 })
 
 const serviceSchema = z.object({
+  // Présent pour une prestation déjà enregistrée, absent pour une nouvelle
+  id: z.string().optional(),
   name: z.string().min(2),
   price: z.number().positive(),
   durationMinutes: z.number().int().positive(),
-  description: z.string().optional(),
+  description: z.string().nullable().optional(),
+  photoUrl: photoUrlSchema,
 })
 
 // Jusqu'à 2 plages par jour (ex. matin et après-midi, avec une pause entre les deux).
@@ -91,7 +95,7 @@ export async function listPros(req: Request, res: Response) {
     },
     omit: PRIVATE_PRO_FIELDS,
     include: {
-      services: { orderBy: { price: 'asc' }, take: 1 },
+      services: { where: { isActive: true }, orderBy: { price: 'asc' }, take: 1 },
       _count: { select: { appointments: true } },
     },
     orderBy: { createdAt: 'desc' },
@@ -105,7 +109,7 @@ export async function getProById(req: Request, res: Response) {
     where: { id: req.params.id, isActive: true },
     omit: PRIVATE_PRO_FIELDS,
     include: {
-      services: true,
+      services: { where: { isActive: true } },
       availabilities: { orderBy: { dayOfWeek: 'asc' } },
       // Pour griser les jours d'absence dans le calendrier (le motif reste privé)
       unavailableDates: { select: { startDate: true, endDate: true } },
@@ -198,8 +202,13 @@ export async function uploadPhoto(req: AuthRequest, res: Response) {
     return
   }
 
-  const photoUrl = `/uploads/${req.file.filename}`
+  const photoUrl = await storePhoto(pro.id, req.file.buffer)
+  if (!photoUrl) {
+    res.status(400).json({ message: 'Format non accepté : choisissez une image JPG, PNG ou WebP' })
+    return
+  }
   await prisma.proProfile.update({ where: { id: pro.id }, data: { photoUrl } })
+  await deletePhoto(pro.id, pro.photoUrl)
   res.json({ photoUrl })
 }
 
@@ -216,11 +225,32 @@ export async function upsertServices(req: AuthRequest, res: Response) {
     return
   }
 
-  await prisma.service.deleteMany({ where: { proId: pro.id } })
-  const services = await prisma.service.createMany({
-    data: parsed.data.map((s) => ({ ...s, proId: pro.id })),
+  // Les prestations gardent leur identifiant : les rendez-vous pris y font référence
+  const existing = await prisma.service.findMany({
+    where: { proId: pro.id, isActive: true },
+    select: { id: true, _count: { select: { appointments: true } } },
   })
-  res.json(services)
+  const existingIds = new Set(existing.map((s) => s.id))
+  const keptIds = new Set(parsed.data.flatMap((s) => (s.id && existingIds.has(s.id) ? [s.id] : [])))
+  const removed = existing.filter((s) => !keptIds.has(s.id))
+
+  await prisma.$transaction([
+    // Une prestation déjà réservée est seulement masquée, pour garder l'historique des rendez-vous
+    prisma.service.updateMany({
+      where: { id: { in: removed.filter((s) => s._count.appointments > 0).map((s) => s.id) } },
+      data: { isActive: false },
+    }),
+    prisma.service.deleteMany({
+      where: { id: { in: removed.filter((s) => s._count.appointments === 0).map((s) => s.id) } },
+    }),
+    ...parsed.data.map(({ id, ...data }) =>
+      id && keptIds.has(id)
+        ? prisma.service.update({ where: { id }, data })
+        : prisma.service.create({ data: { ...data, proId: pro.id } })
+    ),
+  ])
+
+  res.json(await prisma.service.findMany({ where: { proId: pro.id, isActive: true } }))
 }
 
 export async function setAvailabilities(req: AuthRequest, res: Response) {
@@ -290,7 +320,7 @@ export async function getAvailableSlots(req: Request, res: Response) {
 
   const pro = await prisma.proProfile.findUnique({
     where: { id: req.params.id },
-    include: { availabilities: true, services: true, unavailableDates: true },
+    include: { availabilities: true, services: { where: { isActive: true } }, unavailableDates: true },
   })
   if (!pro) {
     res.status(404).json({ message: 'Professionnel introuvable' })

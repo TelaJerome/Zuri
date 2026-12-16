@@ -54,7 +54,8 @@ export interface Service {
   name: string
   price: number
   durationMinutes: number
-  description?: string
+  description?: string | null
+  photoUrl?: string | null
 }
 
 export interface Availability {
@@ -117,6 +118,17 @@ export interface OrderItem {
 export interface CartItem {
   product: Product
   quantity: number
+}
+
+// Avis laissé pendant la version test (espace admin)
+export interface Feedback {
+  id: string
+  name: string | null
+  rating: number
+  message: string
+  page: string | null
+  createdAt: string
+  user: { email: string; name: string | null; role: Role; proProfile: { name: string } | null } | null
 }
 
 export interface TimeSlot {

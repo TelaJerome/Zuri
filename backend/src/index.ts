@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import express from 'express'
+import './lib/asyncErrors'
 import cors from 'cors'
-import path from 'path'
 
 import authRoutes from './routes/auth.routes'
 import proRoutes from './routes/pro.routes'
@@ -10,6 +10,9 @@ import productRoutes from './routes/product.routes'
 import orderRoutes from './routes/order.routes'
 import adminRoutes from './routes/admin.routes'
 import messageRoutes from './routes/message.routes'
+import feedbackRoutes from './routes/feedback.routes'
+import { servePhoto } from './controllers/photo.controller'
+import { errorHandler } from './middleware/error.middleware'
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -25,7 +28,7 @@ app.use(cors({
   credentials: true,
 }))
 app.use(express.json())
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')))
+app.get('/uploads/:id', servePhoto)
 
 app.use('/api/auth', authRoutes)
 app.use('/api/pros', proRoutes)
@@ -34,8 +37,11 @@ app.use('/api/products', productRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/messages', messageRoutes)
+app.use('/api/feedback', feedbackRoutes)
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
+
+app.use(errorHandler)
 
 app.listen(PORT, () => {
   console.log(`Serveur démarré sur http://localhost:${PORT}`)
