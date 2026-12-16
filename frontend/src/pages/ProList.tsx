@@ -1,136 +1,139 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams, useNavigate } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import L from 'leaflet'
 import api, { DEMO_MODE } from '../lib/api'
 import { ProProfile, Specialty } from '../types'
-import ProCard from '../components/pro/ProCard'
-import { LABELS } from '../components/ui/SpecialtyBadge'
+import ProRow from '../components/pro/ProRow'
+import ProMap, { Coords, hasPosition } from '../components/pro/ProMap'
+import { LABELS, SPECIALTIES } from '../components/ui/SpecialtyBadge'
 
-const SPECIALTIES: Specialty[] = ['COIFFURE', 'ESTHETIQUE', 'NAIL_ART', 'MASSAGE', 'MAQUILLAGE']
-
+// Recherche : liste et carte côte à côte (l'une ou l'autre sur téléphone)
 export default function ProList() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const specialty = params.get('specialty') as Specialty | null
+  const search = params.get('search') || ''
+  const city = params.get('ville') || ''
+  const showMap = params.get('vue') === 'carte'
+
   const [pros, setPros] = useState<ProProfile[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState(searchParams.get('search') || '')
-  const activeSpecialty = searchParams.get('specialty') as Specialty | null
-  const navigate = useNavigate()
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [position, setPosition] = useState<Coords | null>(null)
+  const [radius, setRadius] = useState(10000)
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] = useState('')
 
   useEffect(() => {
-    setLoading(true)
-    const params = new URLSearchParams()
-    if (search) params.set('search', search)
-    if (activeSpecialty) params.set('specialty', activeSpecialty)
-
-    api.get<ProProfile[]>(`/pros?${params}`)
-      .then(({ data }) => { setPros(data); setLoading(false) })
-      .catch(() => {
-        if (!DEMO_MODE) { setPros([]); setLoading(false); return }
-        import('../lib/mockData').then(({ MOCK_PROS }) => {
-          let filtered = MOCK_PROS
-          if (activeSpecialty) filtered = filtered.filter(p => p.specialties.includes(activeSpecialty))
-          if (search) filtered = filtered.filter(p =>
-            p.name.toLowerCase().includes(search.toLowerCase()) ||
-            p.city.toLowerCase().includes(search.toLowerCase())
-          )
-          setPros(filtered)
-          setLoading(false)
-        })
+    let ignore = false
+    setStatus('loading')
+    const query = new URLSearchParams()
+    if (search) query.set('search', search)
+    if (city) query.set('city', city)
+    if (specialty) query.set('specialty', specialty)
+    api.get<ProProfile[]>(`/pros?${query}`)
+      .then(({ data }) => { if (!ignore) { setPros(data); setStatus('ready') } })
+      .catch(async () => {
+        if (!DEMO_MODE) { if (!ignore) { setPros([]); setStatus('error') } return }
+        const { MOCK_PROS } = await import('../lib/mockData')
+        const has = (p: ProProfile, text: string) => `${p.name} ${p.city}`.toLowerCase().includes(text.toLowerCase())
+        if (ignore) return
+        setPros(MOCK_PROS.filter((p) => (!specialty || p.specialties.includes(specialty)) && has(p, search) && has(p, city)))
+        setStatus('ready')
       })
-  }, [search, activeSpecialty])
+    return () => { ignore = true }
+  }, [search, city, specialty])
 
-  function toggleSpecialty(s: Specialty) {
-    const next = new URLSearchParams(searchParams)
-    if (activeSpecialty === s) {
-      next.delete('specialty')
-    } else {
-      next.set('specialty', s)
-    }
-    setSearchParams(next)
+  function setParam(key: string, value: string | null) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next)
   }
 
+  function locateMe() {
+    if (position) { setPosition(null); return }
+    setLocating(true)
+    setLocationError('')
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { setPosition([coords.latitude, coords.longitude]); setLocating(false) },
+      () => { setLocationError('Position introuvable : autorisez la localisation, ou indiquez votre ville.'); setLocating(false) }
+    )
+  }
+
+  // Autour de moi : une pro sans position connue ne peut pas être « dans la zone »
+  const results = position
+    ? pros.filter((p) => hasPosition(p) && L.latLng(position).distanceTo([p.lat, p.lng]) <= radius)
+    : pros
+
+  const summary = [
+    `${results.length} résultat${results.length > 1 ? 's' : ''}`,
+    search && `pour « ${search} »`,
+    city && `à ${city}`,
+    position && 'autour de vous',
+  ].filter(Boolean).join(' ')
+
   return (
-    <div className="max-w-6xl mx-auto px-4 py-10">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-2">
-        <h1 className="font-serif text-4xl">Nos professionnelles</h1>
-        {/* Toggle liste / carte */}
-        <div className="flex items-center bg-rose/30 rounded-xl p-1 gap-1">
-          <button
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-anthracite shadow-sm"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-            </svg>
-            Liste
-          </button>
-          <button
-            onClick={() => navigate('/carte')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-anthracite/60 hover:text-anthracite transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-            </svg>
-            Carte
-          </button>
-        </div>
-      </div>
-      <p className="text-anthracite/60 mb-8">Trouvez la spécialiste qui vous ressemble</p>
-
-      {/* Barre de recherche */}
-      <div className="relative mb-6">
-        <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-anthracite/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <input
-          type="text"
-          placeholder="Rechercher par nom, ville..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="input pl-10 max-w-lg"
-        />
-      </div>
-
-      {/* Filtres spécialité */}
-      <div className="flex flex-wrap gap-2 mb-8">
+    <div>
+      <div className="flex items-center gap-2 px-5 md:px-6 py-3 border-b border-line overflow-x-auto no-scrollbar">
+        <button onClick={locateMe} disabled={locating} aria-pressed={!!position} className={`pill gap-2 ${position ? 'pill-on' : 'pill-off'}`}>
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+            <circle cx="12" cy="11" r="3" />
+          </svg>
+          {locating ? 'Localisation…' : 'Autour de moi'}
+        </button>
+        {position && (
+          <select aria-label="Distance" value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="pill pill-off pr-2">
+            {[2, 5, 10, 20, 50].map((km) => <option key={km} value={km * 1000}>{km} km</option>)}
+          </select>
+        )}
+        <span className="w-px h-6 bg-line shrink-0 mx-1" />
+        <button onClick={() => setParam('specialty', null)} aria-pressed={!specialty} className={`pill ${specialty ? 'pill-off' : 'pill-on'}`}>Tout</button>
         {SPECIALTIES.map((s) => (
-          <button
-            key={s}
-            onClick={() => toggleSpecialty(s)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all border ${
-              activeSpecialty === s
-                ? 'bg-taupe text-white border-taupe'
-                : 'bg-white border-rose/50 text-anthracite hover:border-taupe'
-            }`}
-          >
+          <button key={s} onClick={() => setParam('specialty', s)} aria-pressed={specialty === s} className={`pill ${specialty === s ? 'pill-on' : 'pill-off'}`}>
             {LABELS[s]}
           </button>
         ))}
       </div>
 
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="card animate-pulse">
-              <div className="aspect-[4/3] bg-rose/30" />
-              <div className="p-4 space-y-2">
-                <div className="h-5 bg-rose/30 rounded w-2/3" />
-                <div className="h-3 bg-rose/20 rounded w-1/3" />
+      <div className="grid md:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]">
+        <div className={showMap ? 'hidden md:block' : ''}>
+          <div className="bg-fog px-5 md:px-6 py-5">
+            <h1 className="text-lg font-semibold">Choisissez votre professionnelle</h1>
+            <p className="text-soft text-[15px]" role="status">
+              {locationError || (status === 'loading' ? 'Recherche en cours…' : summary)}
+            </p>
+          </div>
+
+          {status === 'loading' ? (
+            [0, 1, 2].map((i) => (
+              <div key={i} className="grid sm:grid-cols-[200px_1fr] xl:grid-cols-[280px_1fr] gap-6 p-5 md:p-6 border-b border-line animate-pulse">
+                <div className="aspect-[4/3] rounded-xl bg-fog" />
+                <div className="space-y-3"><div className="h-6 w-1/2 bg-fog rounded" /><div className="h-4 w-1/3 bg-fog rounded" /></div>
               </div>
+            ))
+          ) : results.length === 0 ? (
+            <div className="text-center px-6 py-20">
+              <p className="text-xl mb-2">{status === 'error' ? 'Le serveur ne répond pas' : 'Aucune professionnelle trouvée'}</p>
+              <p className="text-soft mb-6">
+                {status === 'error' ? 'Réessayez dans une minute.' : 'Essayez une autre ville ou une autre prestation.'}
+              </p>
+              {status === 'error'
+                ? <button onClick={() => window.location.reload()} className="btn-primary">Réessayer</button>
+                : <button onClick={() => { setPosition(null); setParams({}) }} className="btn-primary">Voir toutes les professionnelles</button>}
             </div>
-          ))}
+          ) : (
+            results.map((pro) => <ProRow key={pro.id} pro={pro} />)
+          )}
         </div>
-      ) : pros.length === 0 ? (
-        <div className="text-center py-20">
-          <p className="font-serif text-2xl text-anthracite/40 mb-2">Aucun résultat</p>
-          <p className="text-sm text-anthracite/40">Essayez de modifier vos filtres</p>
+
+        <div className={`${showMap ? '' : 'hidden'} md:block md:sticky md:top-16 h-[calc(100dvh-10.5rem)] md:h-[calc(100dvh-4rem)] bg-fog`}>
+          <ProMap pros={results} around={position && { center: position, radius }} visible={showMap || window.innerWidth >= 768} />
         </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-          {pros.map((pro) => (
-            <ProCard key={pro.id} pro={pro} />
-          ))}
-        </div>
-      )}
+      </div>
+
+      <button onClick={() => { setParam('vue', showMap ? null : 'carte'); window.scrollTo(0, 0) }} className="md:hidden fixed bottom-4 left-4 z-40 btn-primary !rounded-full shadow-lg">
+        {showMap ? 'Voir la liste' : 'Voir la carte'}
+      </button>
     </div>
   )
 }

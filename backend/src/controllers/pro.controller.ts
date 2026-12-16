@@ -1,3 +1,4 @@
+import { Specialty } from '@prisma/client'
 import { Request, Response } from 'express'
 import { z } from 'zod'
 import { AuthRequest } from '../middleware/auth.middleware'
@@ -6,6 +7,7 @@ import { geocode } from '../utils/geocode'
 import { isValidSiret } from '../utils/siret'
 import { PRIVATE_PRO_FIELDS } from '../lib/publicPro'
 import { deletePhoto, photoUrlSchema, storePhoto } from '../lib/photos'
+import { daySlots, isAbsent, toMinutes } from '../lib/slots'
 
 const updateProfileSchema = z.object({
   name: z.string().min(2).optional(),
@@ -53,11 +55,6 @@ export function isWithinBookingHorizon(date: string, now = new Date()) {
   return date >= today && date <= max.toISOString().slice(0, 10)
 }
 
-export function toMinutes(time: string) {
-  const [h, m] = time.split(':').map(Number)
-  return h * 60 + m
-}
-
 // Message d'erreur si les plages d'un même jour sont incohérentes, sinon null
 function availabilityError(ranges: { dayOfWeek: number; startTime: string; endTime: string }[]) {
   for (let day = 0; day < 7; day++) {
@@ -77,31 +74,83 @@ function availabilityError(ranges: { dayOfWeek: number; startTime: string; endTi
   return null
 }
 
+// Jours affichés dans la liste des pros (à partir de demain, comme le calendrier)
+const PREVIEW_DAYS = 3
+
 export async function listPros(req: Request, res: Response) {
-  const { search, specialty, city } = req.query
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+  const search = text(req.query.search)
+  const city = text(req.query.city)
+  const specialty = text(req.query.specialty)
+  if (specialty && !(specialty in Specialty)) { res.json([]); return }
+
+  const days = Array.from({ length: PREVIEW_DAYS }, (_, i) => {
+    const day = new Date()
+    day.setUTCHours(0, 0, 0, 0)
+    day.setUTCDate(day.getUTCDate() + i + 1)
+    return day
+  })
+  const afterLastDay = new Date(days[PREVIEW_DAYS - 1])
+  afterLastDay.setUTCDate(afterLastDay.getUTCDate() + 1)
 
   const pros = await prisma.proProfile.findMany({
     where: {
       isActive: true,
-      ...(specialty && { specialties: { has: specialty as any } }),
-      ...(city && { city: { contains: city as string, mode: 'insensitive' } }),
-      ...(search && {
-        OR: [
-          { name: { contains: search as string, mode: 'insensitive' } },
-          { city: { contains: search as string, mode: 'insensitive' } },
-          { bio: { contains: search as string, mode: 'insensitive' } },
-        ],
-      }),
+      ...(specialty && { specialties: { has: specialty as Specialty } }),
+      AND: [
+        city
+          ? { OR: [{ city: { contains: city, mode: 'insensitive' } }, { postalCode: { startsWith: city } }] }
+          : {},
+        search
+          ? {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' } },
+                { city: { contains: search, mode: 'insensitive' } },
+                { bio: { contains: search, mode: 'insensitive' } },
+                { services: { some: { isActive: true, name: { contains: search, mode: 'insensitive' } } } },
+              ],
+            }
+          : {},
+      ],
     },
     omit: PRIVATE_PRO_FIELDS,
     include: {
-      services: { where: { isActive: true }, orderBy: { price: 'asc' }, take: 1 },
-      _count: { select: { appointments: true } },
+      services: { where: { isActive: true }, orderBy: { price: 'asc' } },
+      availabilities: true,
+      unavailableDates: { select: { startDate: true, endDate: true } },
+      appointments: {
+        where: { date: { gte: days[0], lt: afterLastDay }, status: { not: 'CANCELLED' } },
+        select: { date: true, startTime: true, endTime: true },
+      },
     },
     orderBy: { createdAt: 'desc' },
   })
 
-  res.json(pros)
+  // Seul le résumé matin / après-midi est envoyé, pas les rendez-vous ni les absences
+  res.json(
+    pros.map(({ services, availabilities, unavailableDates, appointments, ...pro }) => {
+      const duration = services.length ? Math.min(...services.map((s) => s.durationMinutes)) : 30
+      return {
+        ...pro,
+        services: services.slice(0, 1),
+        nextDays: days.map((day) => {
+          const slots =
+            services.length === 0 || isAbsent(day, unavailableDates)
+              ? []
+              : daySlots(
+                  availabilities.filter((a) => a.dayOfWeek === day.getUTCDay()),
+                  appointments.filter((a) => a.date >= day && a.date.getTime() < day.getTime() + 86_400_000),
+                  duration
+                ).filter((s) => s.available)
+          return {
+            date: day.toISOString().slice(0, 10),
+            morning: slots.some((s) => s.time < '12:00'),
+            afternoon: slots.some((s) => s.time >= '12:00'),
+          }
+        }),
+      }
+    })
+  )
 }
 
 export async function getProById(req: Request, res: Response) {
@@ -210,6 +259,38 @@ export async function uploadPhoto(req: AuthRequest, res: Response) {
   await prisma.proProfile.update({ where: { id: pro.id }, data: { photoUrl } })
   await deletePhoto(pro.id, pro.photoUrl)
   res.json({ photoUrl })
+}
+
+const MAX_GALLERY_PHOTOS = 8
+
+// Photos du travail de la pro, dans l'ordre d'affichage de sa fiche
+export async function setGallery(req: AuthRequest, res: Response) {
+  const parsed = z
+    .array(z.string().regex(/^\/uploads\/[a-z0-9]+$/))
+    .max(MAX_GALLERY_PHOTOS, `${MAX_GALLERY_PHOTOS} photos maximum`)
+    .safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ message: parsed.error.issues[0]?.message || 'Données invalides' })
+    return
+  }
+  const pro = await prisma.proProfile.findUnique({ where: { userId: req.user!.userId } })
+  if (!pro) {
+    res.status(404).json({ message: 'Profil introuvable' })
+    return
+  }
+
+  const gallery = [...new Set(parsed.data)]
+  const owned = await prisma.photo.count({
+    where: { proId: pro.id, id: { in: gallery.map((url) => url.replace('/uploads/', '')) } },
+  })
+  if (owned !== gallery.length) {
+    res.status(400).json({ message: 'Photo introuvable, envoyez-la de nouveau' })
+    return
+  }
+
+  await prisma.proProfile.update({ where: { id: pro.id }, data: { gallery } })
+  await Promise.all(pro.gallery.filter((url) => !gallery.includes(url)).map((url) => deletePhoto(pro.id, url)))
+  res.json({ gallery })
 }
 
 export async function upsertServices(req: AuthRequest, res: Response) {
@@ -335,19 +416,11 @@ export async function getAvailableSlots(req: Request, res: Response) {
     return
   }
 
-  // Vérifie si la date tombe dans une plage d'indisponibilité
-  const isUnavailable = pro.unavailableDates.some((p) => {
-    const d = dateObj.getTime()
-    return d >= new Date(p.startDate).getTime() && d <= new Date(p.endDate).getTime()
-  })
-  if (isUnavailable) { res.json([]); return }
+  if (isAbsent(dateObj, pro.unavailableDates)) { res.json([]); return }
 
   // « AAAA-MM-JJ » est lu à minuit UTC : getUTCDay donne le bon jour (0 = dimanche, comme l'espace pro)
   const dayOfWeek = dateObj.getUTCDay()
-
-  const dayAvailability = pro.availabilities
-    .filter((a) => a.dayOfWeek === dayOfWeek)
-    .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime))
+  const dayAvailability = pro.availabilities.filter((a) => a.dayOfWeek === dayOfWeek)
   if (dayAvailability.length === 0) {
     res.json([])
     return
@@ -372,18 +445,6 @@ export async function getAvailableSlots(req: Request, res: Response) {
     },
     select: { startTime: true, endTime: true },
   })
-  const booked = existingAppointments.map((apt) => [toMinutes(apt.startTime), toMinutes(apt.endTime)])
 
-  // Créneaux toutes les 30 min dans chaque plage ; pris s'ils chevauchent un RDV existant
-  const slots: { time: string; available: boolean }[] = []
-  for (const avail of dayAvailability) {
-    const rangeEnd = toMinutes(avail.endTime)
-    for (let current = toMinutes(avail.startTime); current + duration <= rangeEnd; current += 30) {
-      const timeStr = `${String(Math.floor(current / 60)).padStart(2, '0')}:${String(current % 60).padStart(2, '0')}`
-      const overlaps = booked.some(([s, e]) => current < e && current + duration > s)
-      slots.push({ time: timeStr, available: !overlaps })
-    }
-  }
-
-  res.json(slots)
+  res.json(daySlots(dayAvailability, existingAppointments, duration))
 }

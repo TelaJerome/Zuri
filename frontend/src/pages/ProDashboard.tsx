@@ -8,6 +8,7 @@ import { useAuthStore } from '../lib/store'
 import { LABELS } from '../components/ui/SpecialtyBadge'
 import { useOpenConversation } from '../lib/messages'
 import { ClientSocials, clientLabel } from '../components/ui/ClientIdentity'
+import { formatPrice } from '../lib/format'
 
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
 
@@ -56,23 +57,23 @@ export default function ProDashboard() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-10">
       <div className="mb-8">
-        <h1 className="font-serif text-4xl mb-1">Mon espace pro</h1>
-        <p className="text-anthracite/60">{profile?.name} · {profile?.city}</p>
+        <h1 className="text-3xl md:text-4xl mb-1">Mon espace pro</h1>
+        <p className="text-soft">{profile?.name} · {profile?.city}</p>
       </div>
 
       {/* Stats rapides */}
       <div className="grid grid-cols-3 gap-4 mb-8">
         <div className="card p-4 text-center">
-          <p className="font-serif text-3xl text-taupe">{upcoming.length}</p>
-          <p className="text-xs text-anthracite/50 mt-1">RDV à venir</p>
+          <p className="text-3xl font-medium">{upcoming.length}</p>
+          <p className="text-xs text-soft mt-1">RDV à venir</p>
         </div>
         <div className="card p-4 text-center">
-          <p className="font-serif text-3xl text-taupe">{profile?.services?.length || 0}</p>
-          <p className="text-xs text-anthracite/50 mt-1">Prestations</p>
+          <p className="text-3xl font-medium">{profile?.services?.length || 0}</p>
+          <p className="text-xs text-soft mt-1">Prestations</p>
         </div>
         <div className="card p-4 text-center">
-          <p className="font-serif text-3xl text-taupe">{products.length}</p>
-          <p className="text-xs text-anthracite/50 mt-1">Produits</p>
+          <p className="text-3xl font-medium">{products.length}</p>
+          <p className="text-xs text-soft mt-1">Produits</p>
         </div>
       </div>
 
@@ -83,7 +84,7 @@ export default function ProDashboard() {
             key={t}
             onClick={() => setTab(t)}
             className={`px-4 py-2 rounded-xl text-sm font-medium border transition-all ${
-              tab === t ? 'bg-taupe text-white border-taupe' : 'bg-white border-rose/50 text-anthracite'
+              tab === t ? 'bg-anthracite text-white border-anthracite' : 'bg-white border-line text-anthracite'
             }`}
           >
             {t === 'agenda' ? 'Mon agenda' : t === 'profile' ? 'Mon profil & prestations' : 'Mes produits'}
@@ -96,42 +97,42 @@ export default function ProDashboard() {
         <div className="space-y-4">
           {appointments.length === 0 ? (
             <div className="text-center py-16">
-              <p className="font-serif text-2xl text-anthracite/30 mb-2">Aucun rendez-vous</p>
-              <p className="text-sm text-anthracite/40">Les réservations apparaîtront ici</p>
+              <p className="text-2xl text-soft mb-2">Aucun rendez-vous</p>
+              <p className="text-sm text-soft">Les réservations apparaîtront ici</p>
             </div>
           ) : (
             appointments.map((apt) => {
               const status = STATUS_LABELS[apt.status]
               return (
                 <div key={apt.id} className="card p-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
+                  <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
+                    <div className="min-w-0 max-w-full break-words">
                       <p className="font-medium">{apt.service?.name}</p>
                       {apt.client ? (
-                        <p className="text-sm text-anthracite/60">
+                        <p className="text-sm text-soft">
                           Cliente : <span className="font-medium text-anthracite">{clientLabel(apt.client)}</span>
-                          {apt.client.name && <span className="text-anthracite/40"> ({apt.client.email})</span>} ·{' '}
+                          {apt.client.name && <span className="text-soft"> ({apt.client.email})</span>} ·{' '}
                           <ClientSocials client={apt.client} />
                           {(apt.client.instagram || apt.client.snapchat) && ' · '}
                           <button
                             onClick={() => openConversation({ clientId: apt.client!.id }).catch(() => {})}
-                            className="text-taupe font-medium hover:underline"
+                            className="text-gold font-medium hover:underline"
                           >
                             Écrire à la cliente
                           </button>
                         </p>
                       ) : (
-                        <p className="text-sm text-anthracite/60">
+                        <p className="text-sm text-soft">
                           Cliente (sans compte, à contacter par téléphone ou email) :{' '}
                           {apt.guestName} · {apt.guestEmail} · {apt.guestPhone}
                         </p>
                       )}
-                      <p className="text-sm font-medium text-taupe mt-1">
+                      <p className="text-sm font-medium text-gold mt-1">
                         {format(new Date(apt.date), 'EEEE d MMMM', { locale: fr })} · {apt.startTime} → {apt.endTime}
                       </p>
-                      {apt.notes && <p className="text-xs text-anthracite/50 mt-1 italic">"{apt.notes}"</p>}
+                      {apt.notes && <p className="text-xs text-soft mt-1 italic">"{apt.notes}"</p>}
                     </div>
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex flex-col items-start sm:items-end gap-3 flex-shrink-0">
                       <span className={`badge border text-xs ${status.class}`}>{status.label}</span>
                       {apt.status === 'PENDING' && (
                         <div className="flex gap-2">
@@ -139,13 +140,13 @@ export default function ProDashboard() {
                             onClick={() => api.patch(`/appointments/${apt.id}/status`, { status: 'CONFIRMED' }).then(() =>
                               setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CONFIRMED' } : a))
                             )}
-                            className="text-xs text-green-600 font-medium hover:underline"
+                            className="btn-primary"
                           >Confirmer</button>
                           <button
                             onClick={() => api.patch(`/appointments/${apt.id}/status`, { status: 'CANCELLED' }).then(() =>
                               setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CANCELLED' } : a))
                             )}
-                            className="text-xs text-red-500 hover:underline"
+                            className="btn-mute"
                           >Refuser</button>
                         </div>
                       )}
@@ -160,7 +161,7 @@ export default function ProDashboard() {
 
       {/* Profile + Prestations */}
       {tab === 'profile' && profileState !== 'ready' && (
-        <p className="text-center py-16 text-sm text-anthracite/50">
+        <p className="text-center py-16 text-sm text-soft">
           {profileState === 'loading' ? 'Chargement de votre profil…' : 'Votre profil n\'a pas pu être chargé. Rechargez la page.'}
         </p>
       )}
@@ -169,6 +170,7 @@ export default function ProDashboard() {
           profile={profile}
           onSave={handleProfileSave}
           onPhotoChange={(photoUrl) => setProfile(p => p && { ...p, photoUrl })}
+          onGalleryChange={(gallery) => setProfile(p => p && { ...p, gallery })}
         />
       )}
 
@@ -229,7 +231,7 @@ function PhotoUpload({
   return (
     <div className="flex flex-col items-center gap-3">
       <div
-        className={`${sz} rounded-2xl bg-rose/30 overflow-hidden cursor-pointer relative group border-2 border-rose/50 hover:border-taupe transition-colors`}
+        className={`${sz} rounded-2xl bg-fog overflow-hidden cursor-pointer relative group border-2 border-line hover:border-taupe transition-colors`}
         onClick={() => ref.current?.click()}
       >
         {current ? (
@@ -250,7 +252,7 @@ function PhotoUpload({
           </svg>
         </div>
       </div>
-      <button type="button" disabled={uploading} onClick={() => ref.current?.click()} className="text-xs text-taupe hover:underline font-medium">
+      <button type="button" disabled={uploading} onClick={() => ref.current?.click()} className="text-xs text-gold hover:underline font-medium">
         {uploading ? 'Envoi…' : label}
       </button>
       {error && <p role="alert" className="text-xs text-red-600 text-center max-w-[10rem]">{error}</p>}
@@ -261,11 +263,50 @@ function PhotoUpload({
 
 // ─── Profile Editor ───────────────────────────────────────────────────────────
 
-function ProfileEditor({ profile, onSave, onPhotoChange }: {
+const MAX_GALLERY_PHOTOS = 8
+
+// Photos de son travail : enregistrées dès l'ajout ou le retrait
+function GalleryEditor({ gallery, onChange }: { gallery: string[]; onChange: (gallery: string[]) => void }) {
+  const [error, setError] = useState('')
+
+  async function save(next: string[]) {
+    setError('')
+    try {
+      const { data } = await api.put<{ gallery: string[] }>('/pros/me/gallery', next)
+      onChange(data.gallery)
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'L\'enregistrement a échoué, réessayez.')
+    }
+  }
+
+  return (
+    <div className="card p-6">
+      <h2 className="text-lg font-semibold">Photos de mon travail</h2>
+      <p className="text-sm text-soft mb-5">
+        Elles s'affichent en haut de votre fiche, après votre photo de profil. {MAX_GALLERY_PHOTOS} photos maximum.
+      </p>
+      <div className="flex flex-wrap gap-4 items-start">
+        {gallery.map((url, i) => (
+          <div key={url} className="flex flex-col items-center gap-3">
+            <img src={url} alt={`Photo ${i + 1}`} className="w-28 h-28 rounded-2xl object-cover" />
+            <button type="button" onClick={() => save(gallery.filter((u) => u !== url))} className="text-xs text-red-600 hover:underline font-medium">
+              Retirer
+            </button>
+          </div>
+        ))}
+        {gallery.length < MAX_GALLERY_PHOTOS && <PhotoUpload onSelect={(url) => save([...gallery, url])} label="Ajouter une photo" />}
+      </div>
+      {error && <p role="alert" className="text-sm text-red-600 mt-3">{error}</p>}
+    </div>
+  )
+}
+
+function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
   profile: ProProfile
   onSave: (p: ProProfile) => void
   // La photo est enregistrée dès l'envoi, sans attendre le bouton « Enregistrer »
   onPhotoChange: (photoUrl: string) => void
+  onGalleryChange: (gallery: string[]) => void
 }) {
   const [form, setForm] = useState({
     name: profile.name,
@@ -413,7 +454,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
 
       {/* Photo de profil */}
       <div className="card p-6">
-        <h2 className="font-serif text-xl mb-5">Photo de profil</h2>
+        <h2 className="text-lg font-semibold mb-5">Photo de profil</h2>
         <PhotoUpload
           current={form.photoUrl}
           onSelect={(url) => { setForm(f => ({ ...f, photoUrl: url })); onPhotoChange(url) }}
@@ -423,9 +464,11 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
         />
       </div>
 
+      <GalleryEditor gallery={profile.gallery || []} onChange={onGalleryChange} />
+
       {/* Infos générales */}
       <div className="card p-6 space-y-4">
-        <h2 className="font-serif text-xl">Informations générales</h2>
+        <h2 className="text-lg font-semibold">Informations générales</h2>
         <div>
           <label className="label">Nom affiché</label>
           <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -435,7 +478,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
           <input className="input" value={form.address} autoComplete="street-address"
             placeholder="12 rue des Lilas (laisser vide si vous vous déplacez chez les clientes)"
             onChange={(e) => setForm({ ...form, address: e.target.value })} />
-          <p className="text-xs text-anthracite/50 mt-1.5">
+          <p className="text-xs text-soft mt-1.5">
             Elle sera visible sur votre fiche et servira à vous placer sur la carte.
             Sans adresse, vous apparaissez au centre de votre ville.
           </p>
@@ -463,14 +506,14 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
         </div>
         <div>
           <label className="label">
-            SIRET <span className="text-anthracite/40 normal-case">(facultatif)</span>
+            SIRET <span className="text-soft">(facultatif)</span>
             {profile.siretVerified && form.siret === profile.siret && (
-              <span className="ml-2 text-green-600 text-xs normal-case">✓ Vérifié</span>
+              <span className="ml-2 text-green-600 text-xs">✓ Vérifié</span>
             )}
           </label>
           <input className="input" value={form.siret} inputMode="numeric" maxLength={14} placeholder="14 chiffres"
             onChange={(e) => setForm({ ...form, siret: e.target.value.replace(/\s/g, '') })} />
-          <p className="text-xs text-anthracite/50 mt-1.5">
+          <p className="text-xs text-soft mt-1.5">
             Visible uniquement par vous et l'équipe Zuri, jamais par les clientes.
           </p>
         </div>
@@ -487,20 +530,20 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
       {/* Prestations */}
       <div className="card p-6">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="font-serif text-xl">Mes prestations</h2>
+          <h2 className="text-lg font-semibold">Mes prestations</h2>
           <button type="button" onClick={addService} className="btn-primary text-xs">
             + Ajouter une prestation
           </button>
         </div>
 
         {services.length === 0 ? (
-          <p className="text-sm text-anthracite/40 text-center py-6">
+          <p className="text-sm text-soft text-center py-6">
             Aucune prestation — cliquez sur "+ Ajouter" pour commencer
           </p>
         ) : (
           <div className="space-y-4">
             {services.map((service, i) => (
-              <div key={service.id} className="border border-rose/30 rounded-2xl p-4 space-y-3">
+              <div key={service.id} className="border border-line rounded-2xl p-4 space-y-3">
                 <div className="flex items-center gap-4">
                   {/* Photo prestation */}
                   <div className="flex-shrink-0">
@@ -572,8 +615,8 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
 
       {/* Disponibilités */}
       <div className="card p-6">
-        <h2 className="font-serif text-xl mb-5">Mes disponibilités</h2>
-        <p className="text-xs text-anthracite/50 mb-4">
+        <h2 className="text-lg font-semibold mb-5">Mes disponibilités</h2>
+        <p className="text-xs text-soft mb-4">
           Cochez les jours où vous travaillez et définissez vos horaires. Pour faire une pause dans la journée,
           ajoutez une deuxième plage : aucun rendez-vous ne sera proposé entre les deux.
         </p>
@@ -583,16 +626,16 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
             const active = ranges.length > 0
             const error = dayError(day)
             return (
-              <div key={day} className={`flex items-start gap-4 rounded-xl px-4 py-3 border transition-colors ${active ? 'border-taupe/40 bg-cream' : 'border-rose/20 bg-white'}`}>
+              <div key={day} className={`flex items-start gap-4 rounded-xl px-4 py-3 border transition-colors ${active ? 'border-taupe/40 bg-cream' : 'border-line bg-white'}`}>
                 <button
                   type="button"
                   onClick={() => toggleDay(day)}
                   aria-label={active ? `${DAYS[day]} : passer en repos` : `${DAYS[day]} : travailler ce jour`}
-                  className={`w-10 h-6 mt-1.5 rounded-full transition-colors flex-shrink-0 relative ${active ? 'bg-taupe' : 'bg-rose/40'}`}
+                  className={`w-10 h-6 mt-1.5 rounded-full transition-colors flex-shrink-0 relative ${active ? 'bg-gold' : 'bg-[#CFC9C4]'}`}
                 >
                   <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${active ? 'translate-x-4' : 'translate-x-0.5'}`} />
                 </button>
-                <span className={`w-20 mt-2 text-sm font-medium flex-shrink-0 ${active ? 'text-anthracite' : 'text-anthracite/40'}`}>
+                <span className={`w-20 mt-2 text-sm font-medium flex-shrink-0 ${active ? 'text-anthracite' : 'text-soft'}`}>
                   {DAYS[day]}
                 </span>
                 {active ? (
@@ -600,7 +643,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
                     {ranges.map((range, i) => (
                       <div key={range.id}>
                         {i === 1 && (
-                          <p className="text-[11px] text-anthracite/40 mb-2">
+                          <p className="text-[11px] text-soft mb-2">
                             Pause de {ranges[0].endTime} à {range.startTime}
                           </p>
                         )}
@@ -611,7 +654,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
                             onChange={(e) => updateRange(range.id, 'startTime', e.target.value)}
                             className="input py-1.5 text-sm w-28"
                           />
-                          <span className="text-anthracite/40 text-sm">→</span>
+                          <span className="text-soft text-sm">→</span>
                           <input
                             type="time"
                             value={range.endTime}
@@ -634,7 +677,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
                       <button
                         type="button"
                         onClick={() => addBreak(day)}
-                        className="text-xs text-taupe font-medium hover:underline"
+                        className="text-xs text-gold font-medium hover:underline"
                       >
                         + Ajouter une pause
                       </button>
@@ -642,7 +685,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
                     {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
                   </div>
                 ) : (
-                  <span className="text-xs text-anthracite/30 italic mt-2">Repos</span>
+                  <span className="text-xs text-soft italic mt-2">Repos</span>
                 )}
               </div>
             )
@@ -654,8 +697,8 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
       <div className="card p-6">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h2 className="font-serif text-xl">Congés & indisponibilités</h2>
-            <p className="text-xs text-anthracite/50 mt-1">Bloquez une période entière (vacances, formation, etc.)</p>
+            <h2 className="text-lg font-semibold">Congés & indisponibilités</h2>
+            <p className="text-xs text-soft mt-1">Bloquez une période entière (vacances, formation, etc.)</p>
           </div>
           <button
             type="button"
@@ -672,7 +715,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange }: {
         </div>
 
         {unavailablePeriods.length === 0 ? (
-          <p className="text-sm text-anthracite/40 text-center py-4">Aucune période bloquée</p>
+          <p className="text-sm text-soft text-center py-4">Aucune période bloquée</p>
         ) : (
           <div className="space-y-3">
             {unavailablePeriods.map((period, i) => (
@@ -782,7 +825,7 @@ function ProductsManager({ products, setProducts }: {
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
-        <h2 className="font-serif text-xl">Mes produits</h2>
+        <h2 className="text-lg font-semibold">Mes produits</h2>
         <button onClick={() => setShowForm(!showForm)} className="btn-primary text-xs">
           + Ajouter un produit
         </button>
@@ -843,15 +886,15 @@ function ProductsManager({ products, setProducts }: {
       )}
 
       {products.length === 0 && !showForm ? (
-        <div className="text-center py-12 text-anthracite/40">
-          <p className="font-serif text-xl mb-1">Aucun produit</p>
+        <div className="text-center py-12 text-soft">
+          <p className="text-lg font-semibold mb-1">Aucun produit</p>
           <p className="text-sm">Ajoutez vos premiers produits à vendre</p>
         </div>
       ) : (
         <div className="space-y-3">
           {products.map((p) => (
             <div key={p.id} className="card p-4 flex items-center gap-4">
-              <div className="w-14 h-14 rounded-xl bg-rose/20 overflow-hidden flex-shrink-0">
+              <div className="w-14 h-14 rounded-xl bg-fog overflow-hidden flex-shrink-0">
                 {p.photoUrl ? (
                   <img src={p.photoUrl} alt={p.name} className="w-full h-full object-cover" />
                 ) : (
@@ -865,7 +908,7 @@ function ProductsManager({ products, setProducts }: {
               </div>
               <div className="flex-1">
                 <p className="font-medium text-sm">{p.name}</p>
-                <p className="text-xs text-anthracite/50">{p.category} · {p.price}€ · {p.stock} en stock</p>
+                <p className="text-xs text-soft">{p.category} · {formatPrice(p.price)} · {p.stock} en stock</p>
               </div>
               <button onClick={() => remove(p.id)} className="text-red-400 hover:text-red-600">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

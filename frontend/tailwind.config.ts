@@ -5,19 +5,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        pearl: '#FAFAF8',
+        anthracite: '#211E1C',
+        soft: '#645D58',
+        line: '#E7E3DF',
+        fog: '#F7F5F3',
         rose: '#F2D9D9',
-        taupe: '#C9A96E',
-        anthracite: '#2D2D2D',
         cream: '#FDF6F0',
+        // taupe = doré de la marque, réservé aux touches ; gold = sa version lisible pour le texte
+        taupe: '#C9A96E',
+        gold: '#84632A',
       },
       fontFamily: {
-        serif: ['Cormorant Garamond', 'Georgia', 'serif'],
+        logo: ['Cormorant Garamond', 'Georgia', 'serif'],
         sans: ['DM Sans', 'Inter', 'sans-serif'],
       },
       borderRadius: {
-        xl: '1rem',
-        '2xl': '1.5rem',
+        xl: '0.625rem',
+        '2xl': '0.875rem',
       },
     },
   },

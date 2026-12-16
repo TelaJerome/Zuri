@@ -47,8 +47,8 @@ export default function Login() {
     <div className="min-h-[80vh] flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="font-serif text-4xl mb-2">Connexion</h1>
-          <p className="text-anthracite/50 text-sm">Bienvenue sur Zuri</p>
+          <h1 className="text-3xl md:text-4xl mb-2">Connexion</h1>
+          <p className="text-soft text-sm">Bienvenue sur Zuri</p>
         </div>
 
         <div className="card p-8">
@@ -86,9 +86,9 @@ export default function Login() {
             </button>
           </form>
 
-          <p className="text-center text-sm text-anthracite/50 mt-6">
+          <p className="text-center text-sm text-soft mt-6">
             Pas encore de compte ?{' '}
-            <Link to="/inscription" className="text-taupe font-medium hover:underline">
+            <Link to="/inscription" className="text-gold font-medium hover:underline">
               S'inscrire
             </Link>
           </p>

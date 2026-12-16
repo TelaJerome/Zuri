@@ -1,5 +1,6 @@
 import { Product } from '../../types'
 import { useCartStore } from '../../lib/store'
+import { formatPrice } from '../../lib/format'
 
 interface Props {
   product: Product
@@ -18,7 +19,7 @@ export default function ProductCard({ product }: Props) {
 
   return (
     <div className="card group">
-      <div className="aspect-square bg-rose/20 overflow-hidden">
+      <div className="aspect-square bg-fog overflow-hidden">
         {product.photoUrl ? (
           <img
             src={product.photoUrl}
@@ -36,23 +37,23 @@ export default function ProductCard({ product }: Props) {
       </div>
 
       <div className="p-4">
-        <span className="badge bg-cream text-anthracite/60 mb-2">
+        <span className="badge bg-cream text-soft mb-2">
           {CATEGORY_LABELS[product.category]}
         </span>
-        <h3 className="font-serif text-base leading-tight mb-1">{product.name}</h3>
+        <h3 className="text-base font-medium leading-tight mb-1">{product.name}</h3>
         {product.pro && (
-          <p className="text-xs text-anthracite/50 mb-2">par {product.pro.name}</p>
+          <p className="text-xs text-soft mb-2">par {product.pro.name}</p>
         )}
         {product.description && (
-          <p className="text-xs text-anthracite/60 mb-3 line-clamp-2">{product.description}</p>
+          <p className="text-xs text-soft mb-3 line-clamp-2">{product.description}</p>
         )}
 
-        <div className="flex items-center justify-between">
-          <span className="font-serif text-lg text-taupe">{product.price.toFixed(2)}€</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-lg font-semibold">{formatPrice(product.price)}</span>
           <button
             onClick={() => addItem(product)}
             disabled={product.stock === 0}
-            className="btn-primary text-xs py-2 px-4"
+            className="btn-primary text-xs !px-4"
           >
             {product.stock === 0 ? 'Épuisé' : 'Ajouter'}
           </button>

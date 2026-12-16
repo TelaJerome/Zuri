@@ -1,147 +1,177 @@
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import api, { DEMO_MODE } from '../lib/api'
-import { ProProfile as ProProfileType } from '../types'
-import SpecialtyBadge from '../components/ui/SpecialtyBadge'
-import StarRating from '../components/ui/StarRating'
+import { Availability, ProProfile as ProProfileType, Service } from '../types'
+import { LABELS } from '../components/ui/SpecialtyBadge'
+import Gallery from '../components/pro/Gallery'
 import BookingPanel from '../components/booking/BookingPanel'
 import ProductCard from '../components/shop/ProductCard'
 import ContactProCard from '../components/booking/ContactProCard'
+import { formatPrice } from '../lib/format'
+
+const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+const WEEK = [1, 2, 3, 4, 5, 6, 0]
+
+function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (!h) return `${m} min`
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
+}
 
 export default function ProProfilePage() {
   const { id } = useParams<{ id: string }>()
+  const [params] = useSearchParams()
   const [pro, setPro] = useState<ProProfileType | null>(null)
   const [loading, setLoading] = useState(true)
+  const [service, setService] = useState<Service | null>(null)
+  const booking = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    setLoading(true)
+    setService(null)
     api.get<ProProfileType>(`/pros/${id}`)
       .then(({ data }) => { setPro(data); setLoading(false) })
       .catch(() => {
-        if (!DEMO_MODE) { setLoading(false); return }
+        if (!DEMO_MODE) { setPro(null); setLoading(false); return }
         import('../lib/mockData').then(({ MOCK_PROS }) => {
-          const found = MOCK_PROS.find(p => p.id === id) || null
-          setPro(found)
+          setPro(MOCK_PROS.find(p => p.id === id) || null)
           setLoading(false)
         })
       })
   }, [id])
 
+  function choose(s: Service) {
+    setService(s)
+    // Sur téléphone, le calendrier est sous la liste des prestations
+    if (window.innerWidth < 1024) {
+      requestAnimationFrame(() => booking.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
+  }
+
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-10 animate-pulse">
-        <div className="h-48 bg-rose/30 rounded-2xl mb-6" />
-        <div className="h-8 bg-rose/30 rounded w-1/3 mb-3" />
-        <div className="h-4 bg-rose/20 rounded w-1/4" />
+      <div className="max-w-6xl mx-auto px-5 md:px-6 py-10 animate-pulse">
+        <div className="h-8 bg-fog rounded w-1/3 mb-3" />
+        <div className="h-4 bg-fog rounded w-1/4 mb-6" />
+        <div className="h-72 bg-fog rounded-2xl" />
       </div>
     )
   }
 
-  if (!pro) return <div className="text-center py-20 text-anthracite/40">Professionnel introuvable</div>
+  if (!pro) return <div className="text-center py-24 text-soft">Cette fiche est introuvable.</div>
+
+  const photos = [pro.photoUrl, ...(pro.gallery || [])].filter((url): url is string => !!url)
+  const place = pro.address ? `${pro.address}, ${pro.postalCode ?? ''} ${pro.city}` : pro.city
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10">
-      {/* En-tête profil */}
-      <div className="card mb-8 overflow-visible">
-        <div className="h-48 bg-rose/30 rounded-t-2xl" />
-        <div className="px-6 pb-6">
-          <div className="flex flex-col sm:flex-row gap-4 -mt-12 items-end sm:items-start">
-            <div className="w-24 h-24 rounded-2xl border-4 border-white bg-rose/40 overflow-hidden flex-shrink-0">
-              {pro.photoUrl ? (
-                <img src={pro.photoUrl} alt={pro.name} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <svg className="w-10 h-10 text-taupe/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1}
-                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
+    <div className="bg-fog">
+      <div className="max-w-6xl mx-auto px-5 md:px-6 py-8 pb-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-3xl font-semibold">{pro.name}</h1>
+            <p className="text-soft mt-1">{pro.specialties.map((s) => LABELS[s]).join(', ')}</p>
+            <p className="text-soft">
+              {place}
+              {pro.address && pro.lat && pro.lng && (
+                <a
+                  href={`https://www.openstreetmap.org/directions?to=${pro.lat}%2C${pro.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gold underline ml-2"
+                >
+                  Itinéraire
+                </a>
               )}
-            </div>
-            <div className="flex-1 pt-2">
-              <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="font-serif text-3xl">{pro.name}</h1>
-                <StarRating rating={pro.rating} size="md" />
-              </div>
-              <p className="text-anthracite/50 text-sm mb-3 flex items-center gap-1">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                {pro.address ? `${pro.address}, ${pro.postalCode ?? ''} ${pro.city}` : pro.city}
-                {pro.lat && pro.lng && (
-                  <a
-                    href={`https://www.openstreetmap.org/directions?to=${pro.lat}%2C${pro.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-taupe underline ml-2"
-                  >
-                    Itinéraire
-                  </a>
-                )}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {pro.specialties.map((s) => (
-                  <SpecialtyBadge key={s} specialty={s} size="md" />
-                ))}
-              </div>
-            </div>
+            </p>
+          </div>
+          <a href="#prestations" className="btn-primary">Prendre rendez-vous</a>
+        </div>
+
+        <Gallery photos={photos} name={pro.name} />
+
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-8 items-start mt-10">
+          <div className="space-y-10 min-w-0">
+            <section id="prestations" className="scroll-mt-24">
+              <h2 className="text-2xl mb-4">Choisissez votre prestation</h2>
+              {pro.services && pro.services.length > 0 ? (
+                <div className="bg-white rounded-2xl px-4 md:px-6 divide-y divide-line">
+                  {pro.services.map((s) => {
+                    const chosen = service?.id === s.id
+                    return (
+                      <div key={s.id} className="py-4 flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3">
+                        {s.photoUrl && <img src={s.photoUrl} alt="" loading="lazy" className="w-16 h-16 rounded-xl object-cover" />}
+                        <div className={`min-w-0 ${s.photoUrl ? 'basis-[60%] sm:basis-0 flex-1' : 'basis-full sm:basis-0 sm:flex-1'}`}>
+                          <p className="font-medium">{s.name}</p>
+                          {s.description && <p className="text-sm text-soft mt-0.5">{s.description}</p>}
+                        </div>
+                        <p className="whitespace-nowrap tabular-nums flex-1 sm:flex-none">
+                          <span className="text-soft mr-3">{formatDuration(s.durationMinutes)}</span>
+                          <span className="font-semibold">{formatPrice(s.price)}</span>
+                        </p>
+                        <button onClick={() => choose(s)} aria-pressed={chosen} aria-label={`${chosen ? 'Choisie' : 'Choisir'} : ${s.name}`} className={`${chosen ? 'btn-primary' : 'btn-mute'} min-w-[6rem]`}>
+                          {chosen ? 'Choisie' : 'Choisir'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="bg-white rounded-2xl p-6 text-soft">{pro.name} n'a pas encore ajouté ses prestations.</p>
+              )}
+            </section>
+
+            {pro.bio && (
+              <section>
+                <h2 className="text-2xl mb-4">À propos</h2>
+                <p className="bg-white rounded-2xl p-6 whitespace-pre-line">{pro.bio}</p>
+              </section>
+            )}
+
+            {pro.products && pro.products.length > 0 && (
+              <section>
+                <h2 className="text-2xl mb-4">Ses produits</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {pro.products.map((p) => <ProductCard key={p.id} product={p} />)}
+                </div>
+              </section>
+            )}
           </div>
 
-          {pro.bio && (
-            <p className="mt-4 text-anthracite/70 leading-relaxed text-sm border-t border-rose/20 pt-4">
-              {pro.bio}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="grid md:grid-cols-5 gap-8">
-        {/* Colonne gauche : infos + produits */}
-        <div className="md:col-span-3 space-y-8">
-          {/* Prestations */}
-          {pro.services && pro.services.length > 0 && (
-            <div>
-              <h2 className="font-serif text-2xl mb-4">Prestations</h2>
-              <div className="space-y-3">
-                {pro.services.map((s) => (
-                  <div key={s.id} className="card px-5 py-4 flex items-center gap-4">
-                    {s.photoUrl && (
-                      <img src={s.photoUrl} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm">{s.name}</p>
-                      <p className="text-xs text-anthracite/50">{s.durationMinutes} min</p>
-                      {s.description && <p className="text-xs text-anthracite/50 mt-0.5">{s.description}</p>}
-                    </div>
-                    <span className="font-serif text-lg text-taupe ml-4">{s.price}€</span>
-                  </div>
-                ))}
-              </div>
+          <div className="space-y-5">
+            <div ref={booking} className="scroll-mt-20">
+              <BookingPanel key={pro.id} pro={pro} service={service} initialDate={params.get('date')} />
             </div>
-          )}
-
-          {/* Produits du pro */}
-          {pro.products && pro.products.length > 0 && (
-            <div>
-              <h2 className="font-serif text-2xl mb-4">Produits vendus</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {pro.products.map((p) => (
-                  <ProductCard key={p.id} product={p} />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Colonne droite : réservation */}
-        <div className="md:col-span-2">
-          <div className="sticky top-24 space-y-6">
-            <BookingPanel pro={pro} />
+            <OpeningHours availabilities={pro.availabilities || []} />
             <ContactProCard pro={pro} />
           </div>
         </div>
       </div>
     </div>
+  )
+}
+
+function OpeningHours({ availabilities }: { availabilities: Availability[] }) {
+  if (availabilities.length === 0) return null
+  const today = new Date().getDay()
+  return (
+    <section className="bg-white rounded-2xl p-6">
+      <h2 className="text-lg font-semibold mb-2">Horaires</h2>
+      <dl className="divide-y divide-line text-[15px]">
+        {WEEK.map((day) => {
+          const ranges = availabilities
+            .filter((a) => a.dayOfWeek === day)
+            .sort((a, b) => a.startTime.localeCompare(b.startTime))
+          return (
+            <div key={day} className={`flex justify-between gap-4 py-2.5 ${day === today ? 'font-semibold' : ''}`}>
+              <dt>{DAYS[day]}</dt>
+              <dd className={`text-right tabular-nums ${ranges.length ? '' : 'text-soft font-normal'}`}>
+                {ranges.length ? ranges.map((r) => <span key={r.startTime} className="block">{r.startTime} - {r.endTime}</span>) : 'Fermé'}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+    </section>
   )
 }

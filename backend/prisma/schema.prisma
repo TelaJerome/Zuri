@@ -78,6 +78,8 @@ model ProProfile {
   lat            Float?
   lng            Float?
   photoUrl       String?
+  // Photos de son travail, affichées en haut de sa fiche
+  gallery        String[]    @default([])
   // Facultatif, jamais montré aux clientes (seulement à la pro et à l'admin)
   siret          String?     @unique
   siretVerified  Boolean     @default(false)

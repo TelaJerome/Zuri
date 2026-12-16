@@ -17,13 +17,13 @@ export function ClientSocials({ client }: { client: ClientInfo }) {
     <span className="inline-flex gap-2 flex-wrap">
       {client.instagram && (
         <a href={`https://instagram.com/${client.instagram}`} target="_blank" rel="noopener noreferrer"
-          className="text-taupe hover:underline">
+          className="text-gold hover:underline">
           Instagram @{client.instagram}
         </a>
       )}
       {client.snapchat && (
         <a href={`https://snapchat.com/add/${client.snapchat}`} target="_blank" rel="noopener noreferrer"
-          className="text-taupe hover:underline">
+          className="text-gold hover:underline">
           Snapchat {client.snapchat}
         </a>
       )}

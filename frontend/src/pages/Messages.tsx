@@ -94,22 +94,22 @@ export default function Messages() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-10">
-      <h1 className="font-serif text-4xl mb-6">Messagerie</h1>
+      <h1 className="text-3xl md:text-4xl mb-6">Messagerie</h1>
 
       <div className="card overflow-hidden grid md:grid-cols-3 min-h-[60vh]">
         {/* Liste des conversations (cachée sur mobile quand un fil est ouvert) */}
-        <aside className={`border-r border-rose/30 ${selectedId ? 'hidden md:block' : ''}`}>
+        <aside className={`border-r border-line ${selectedId ? 'hidden md:block' : ''}`}>
           {loadingList ? (
-            <p className="p-6 text-sm text-anthracite/40">Chargement…</p>
+            <p className="p-6 text-sm text-soft">Chargement…</p>
           ) : conversations.length === 0 ? (
-            <div className="p-6 text-sm text-anthracite/50">
+            <div className="p-6 text-sm text-soft">
               <p className="mb-2">Aucune conversation pour l'instant.</p>
               {isPro ? (
                 <p>Vous pourrez écrire à une cliente depuis votre agenda, dès qu'elle aura réservé avec son compte.</p>
               ) : (
                 <p>
                   Pour poser une question, ouvrez la fiche d'une{' '}
-                  <Link to="/professionnelles" className="text-taupe underline">professionnelle</Link>{' '}
+                  <Link to="/professionnelles" className="text-gold underline">professionnelle</Link>{' '}
                   et cliquez sur « Envoyer un message ».
                 </p>
               )}
@@ -120,24 +120,24 @@ export default function Messages() {
                 <li key={c.id}>
                   <button
                     onClick={() => setSearchParams({ c: c.id })}
-                    className={`w-full text-left px-4 py-3 border-b border-rose/20 transition-colors ${
-                      c.id === selectedId ? 'bg-cream' : 'hover:bg-rose/10'
+                    className={`w-full text-left px-4 py-3 border-b border-line transition-colors ${
+                      c.id === selectedId ? 'bg-cream' : 'hover:bg-fog'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className={`text-sm truncate ${c.unreadCount ? 'font-semibold' : 'font-medium'}`}>
                         {otherName(c)}
                       </span>
-                      <span className="text-[11px] text-anthracite/40 flex-shrink-0">
+                      <span className="text-[11px] text-soft flex-shrink-0">
                         {shortDate(c.lastMessage?.createdAt ?? c.lastMessageAt)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <span className="text-xs text-anthracite/50 truncate">
+                      <span className="text-xs text-soft truncate">
                         {c.lastMessage ? c.lastMessage.body : 'Nouvelle conversation'}
                       </span>
                       {c.unreadCount > 0 && (
-                        <span className="bg-taupe text-white text-[10px] min-w-[1rem] h-4 px-1 rounded-full flex items-center justify-center font-medium">
+                        <span className="bg-anthracite text-white text-[10px] min-w-[1rem] h-4 px-1 rounded-full flex items-center justify-center font-medium">
                           {c.unreadCount}
                         </span>
                       )}
@@ -152,15 +152,15 @@ export default function Messages() {
         {/* Fil ouvert */}
         <section className={`md:col-span-2 flex flex-col ${selectedId ? '' : 'hidden md:flex'}`}>
           {!selectedId ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-anthracite/40 p-6">
+            <div className="flex-1 flex items-center justify-center text-sm text-soft p-6">
               Sélectionnez une conversation
             </div>
           ) : (
             <>
-              <header className="px-4 py-3 border-b border-rose/30 flex items-center gap-3">
+              <header className="px-4 py-3 border-b border-line flex items-center gap-3">
                 <button
                   onClick={() => setSearchParams({})}
-                  className="md:hidden text-taupe text-sm"
+                  className="md:hidden text-gold text-sm"
                   aria-label="Retour aux conversations"
                 >
                   ←
@@ -169,13 +169,13 @@ export default function Messages() {
                   <div className="min-w-0">
                     <p className="font-medium text-sm truncate">{otherName(selected)}</p>
                     {isPro && (
-                      <p className="text-xs text-anthracite/50">
+                      <p className="text-xs text-soft">
                         {selected.client.name && <>{selected.client.email} · </>}
                         <ClientSocials client={selected.client} />
                       </p>
                     )}
                     {!isPro && (
-                      <Link to={`/professionnelles/${selected.pro.id}`} className="text-xs text-taupe hover:underline">
+                      <Link to={`/professionnelles/${selected.pro.id}`} className="text-xs text-gold hover:underline">
                         Voir la fiche · {selected.pro.city}
                       </Link>
                     )}
@@ -185,7 +185,7 @@ export default function Messages() {
 
               <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[55vh]">
                 {messages.length === 0 && !error && (
-                  <p className="text-center text-sm text-anthracite/40 py-10">
+                  <p className="text-center text-sm text-soft py-10">
                     {isPro
                       ? 'Écrivez votre premier message à la cliente.'
                       : 'Posez votre question, la professionnelle vous répondra ici.'}
@@ -197,11 +197,11 @@ export default function Messages() {
                     <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                       <div
                         className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm whitespace-pre-wrap break-words ${
-                          mine ? 'bg-taupe text-white rounded-br-sm' : 'bg-rose/20 text-anthracite rounded-bl-sm'
+                          mine ? 'bg-anthracite text-white rounded-br-sm' : 'bg-fog text-anthracite rounded-bl-sm'
                         }`}
                       >
                         {m.body}
-                        <div className={`text-[10px] mt-1 ${mine ? 'text-white/70' : 'text-anthracite/40'}`}>
+                        <div className={`text-[10px] mt-1 ${mine ? 'text-white/70' : 'text-soft'}`}>
                           {format(new Date(m.createdAt), 'd MMM HH:mm', { locale: fr })}
                           {mine && m.readAt && ' · Lu'}
                         </div>
@@ -218,7 +218,7 @@ export default function Messages() {
                 </div>
               )}
 
-              <form onSubmit={handleSend} className="border-t border-rose/30 p-3 flex gap-2 items-end">
+              <form onSubmit={handleSend} className="border-t border-line p-3 flex gap-2 items-end">
                 <textarea
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
@@ -230,7 +230,7 @@ export default function Messages() {
                   }}
                   maxLength={2000}
                   rows={2}
-                  placeholder="Votre message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
+                  placeholder="Votre message…"
                   className="input resize-none flex-1"
                 />
                 <button type="submit" disabled={!draft.trim() || sending} className="btn-primary">

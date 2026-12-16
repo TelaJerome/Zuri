@@ -37,6 +37,10 @@ export interface ProProfile {
   lat?: number | null
   lng?: number | null
   photoUrl?: string
+  // Photos de son travail, affichées sur sa fiche
+  gallery?: string[]
+  // Dans la liste des pros : disponibilités à partir de demain
+  nextDays?: { date: string; morning: boolean; afternoon: boolean }[]
   // Facultatifs et absents des réponses publiques : seuls la pro et l'admin les reçoivent
   siret?: string | null
   siretVerified?: boolean

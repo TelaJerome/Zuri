@@ -10,7 +10,6 @@ import ProDashboard from './pages/ProDashboard'
 import Shop from './pages/Shop'
 import Cart from './pages/Cart'
 import AdminDashboard from './pages/admin/AdminDashboard'
-import MapView from './pages/MapView'
 import Messages from './pages/Messages'
 import { useAuthStore } from './lib/store'
 
@@ -32,7 +31,7 @@ export default function App() {
           <Route path="inscription" element={<Register />} />
           <Route path="professionnelles" element={<ProList />} />
           <Route path="professionnelles/:id" element={<ProProfilePage />} />
-          <Route path="carte" element={<MapView />} />
+          <Route path="carte" element={<Navigate to="/professionnelles?vue=carte" replace />} />
           <Route path="boutique" element={<Shop />} />
           <Route path="panier" element={<Cart />} />
           <Route

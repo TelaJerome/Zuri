@@ -107,17 +107,17 @@ export default function Register() {
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-lg">
         <div className="text-center mb-8">
-          <h1 className="font-serif text-4xl mb-2">Créer un compte</h1>
-          <p className="text-anthracite/50 text-sm">Rejoignez la communauté Zuri</p>
+          <h1 className="text-3xl md:text-4xl mb-2">Créer un compte</h1>
+          <p className="text-soft text-sm">Rejoignez la communauté Zuri</p>
         </div>
 
         {/* Toggle rôle */}
-        <div className="flex rounded-xl border border-rose/50 p-1 mb-6 bg-white">
+        <div className="flex rounded-xl border border-line p-1 mb-6 bg-white">
           <button
             type="button"
             onClick={() => setRole('client')}
             className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-              role === 'client' ? 'bg-taupe text-white' : 'text-anthracite/60 hover:text-anthracite'
+              role === 'client' ? 'bg-anthracite text-white' : 'text-soft hover:text-anthracite'
             }`}
           >
             Je suis cliente
@@ -126,7 +126,7 @@ export default function Register() {
             type="button"
             onClick={() => setRole('pro')}
             className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-              role === 'pro' ? 'bg-taupe text-white' : 'text-anthracite/60 hover:text-anthracite'
+              role === 'pro' ? 'bg-anthracite text-white' : 'text-soft hover:text-anthracite'
             }`}
           >
             Je suis professionnelle
@@ -160,17 +160,17 @@ export default function Register() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="label">Instagram <span className="text-anthracite/40 normal-case">(facultatif)</span></label>
+                    <label className="label">Instagram <span className="text-soft">(facultatif)</span></label>
                     <input type="text" className="input" placeholder="@pseudo" autoCapitalize="none"
                       value={form.instagram} onChange={(e) => setForm({ ...form, instagram: e.target.value })} />
                   </div>
                   <div>
-                    <label className="label">Snapchat <span className="text-anthracite/40 normal-case">(facultatif)</span></label>
+                    <label className="label">Snapchat <span className="text-soft">(facultatif)</span></label>
                     <input type="text" className="input" placeholder="pseudo" autoCapitalize="none"
                       value={form.snapchat} onChange={(e) => setForm({ ...form, snapchat: e.target.value })} />
                   </div>
                 </div>
-                <p className="text-xs text-anthracite/50 -mt-2">
+                <p className="text-xs text-soft -mt-2">
                   Votre nom et vos réseaux aident les professionnelles à vous reconnaître. Ils ne sont visibles
                   que par celles chez qui vous réservez ou à qui vous écrivez.
                 </p>
@@ -191,19 +191,19 @@ export default function Register() {
                 </div>
                 <div>
                   <label className="label">
-                    Numéro SIRET <span className="text-anthracite/40 normal-case">(facultatif)</span>
+                    Numéro SIRET <span className="text-soft">(facultatif)</span>
                   </label>
                   <input type="text" className="input" inputMode="numeric" placeholder="14 chiffres"
                     maxLength={14}
                     value={form.siret} onChange={(e) => setForm({ ...form, siret: e.target.value.replace(/\s/g, '') })} />
-                  <p className="text-xs text-anthracite/50 mt-1.5">
+                  <p className="text-xs text-soft mt-1.5">
                     Vous pourrez l'ajouter plus tard dans votre espace pro. Il n'est jamais affiché aux clientes.
                     Pas encore de SIRET ?{' '}
                     <a
                       href="https://www.autoentrepreneur.urssaf.fr"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-taupe underline"
+                      className="text-gold underline"
                     >
                       Créez votre statut auto-entrepreneur →
                     </a>
@@ -219,8 +219,8 @@ export default function Register() {
                         onClick={() => toggle(s)}
                         className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
                           specialties.includes(s)
-                            ? 'bg-taupe text-white border-taupe'
-                            : 'bg-white border-rose/50 text-anthracite hover:border-taupe'
+                            ? 'bg-anthracite text-white border-anthracite'
+                            : 'bg-white border-line text-anthracite hover:border-taupe'
                         }`}
                       >
                         {LABELS[s]}
@@ -242,9 +242,9 @@ export default function Register() {
             </button>
           </form>
 
-          <p className="text-center text-sm text-anthracite/50 mt-6">
+          <p className="text-center text-sm text-soft mt-6">
             Déjà un compte ?{' '}
-            <Link to="/connexion" className="text-taupe font-medium hover:underline">
+            <Link to="/connexion" className="text-gold font-medium hover:underline">
               Se connecter
             </Link>
           </p>
