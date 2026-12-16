@@ -39,6 +39,10 @@ export interface ProProfile {
   photoUrl?: string
   // Photos de son travail, affichées sur sa fiche
   gallery?: string[]
+  // Pseudos facultatifs, affichés sur sa fiche
+  instagram?: string | null
+  tiktok?: string | null
+  snapchat?: string | null
   // Dans la liste des pros : disponibilités à partir de demain
   nextDays?: { date: string; morning: boolean; afternoon: boolean }[]
   // Facultatifs et absents des réponses publiques : seuls la pro et l'admin les reçoivent

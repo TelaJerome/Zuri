@@ -80,6 +80,10 @@ model ProProfile {
   photoUrl       String?
   // Photos de son travail, affichées en haut de sa fiche
   gallery        String[]    @default([])
+  // Pseudos facultatifs, affichés sur sa fiche
+  instagram      String?
+  tiktok         String?
+  snapchat       String?
   // Facultatif, jamais montré aux clientes (seulement à la pro et à l'admin)
   siret          String?     @unique
   siretVerified  Boolean     @default(false)

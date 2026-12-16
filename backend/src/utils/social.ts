@@ -15,6 +15,12 @@ export const instagramSchema = z
   .transform((v) => cleanHandle(v, /^(https?:\/\/)?(www\.)?instagram\.com\//i))
   .refine((v) => v === '' || /^[A-Za-z0-9._]{1,30}$/.test(v), 'Pseudo Instagram invalide')
 
+export const tiktokSchema = z
+  .string()
+  .transform((v) => cleanHandle(v, /^(https?:\/\/)?(www\.|m\.)?tiktok\.com\//i))
+  // Les liens courts (vm.tiktok.com/…) ne contiennent pas le pseudo
+  .refine((v) => v === '' || (/^[A-Za-z0-9._]{2,24}$/.test(v) && !/tiktok\.com$/i.test(v)), 'Pseudo TikTok invalide')
+
 export const snapchatSchema = z
   .string()
   .transform((v) => cleanHandle(v, /^(https?:\/\/)?(www\.)?snapchat\.com\/(add\/)?/i))

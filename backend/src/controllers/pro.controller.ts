@@ -5,6 +5,7 @@ import { AuthRequest } from '../middleware/auth.middleware'
 import prisma from '../lib/prisma'
 import { geocode } from '../utils/geocode'
 import { isValidSiret } from '../utils/siret'
+import { instagramSchema, snapchatSchema, tiktokSchema } from '../utils/social'
 import { PRIVATE_PRO_FIELDS } from '../lib/publicPro'
 import { deletePhoto, photoUrlSchema, storePhoto } from '../lib/photos'
 import { daySlots, isAbsent, toMinutes } from '../lib/slots'
@@ -18,6 +19,10 @@ const updateProfileSchema = z.object({
   postalCode: z.string().trim().regex(/^(\d{5})?$/, 'Code postal à 5 chiffres').optional(),
   // Chaîne vide = SIRET retiré ; jamais affiché aux clientes
   siret: z.string().transform((s) => s.replace(/\s/g, '')).optional(),
+  // Chaîne vide = réseau retiré de la fiche
+  instagram: instagramSchema.optional(),
+  tiktok: tiktokSchema.optional(),
+  snapchat: snapchatSchema.optional(),
   specialties: z
     .array(z.enum(['COIFFURE', 'ESTHETIQUE', 'NAIL_ART', 'MASSAGE', 'MAQUILLAGE']))
     .optional(),
@@ -190,6 +195,10 @@ export async function updateMyProfile(req: AuthRequest, res: Response) {
   const postalCode = parsed.data.postalCode === undefined ? pro.postalCode : parsed.data.postalCode || null
   const city = parsed.data.city ?? pro.city
   const data: { [key: string]: unknown } = { ...parsed.data, address, postalCode }
+
+  for (const network of ['instagram', 'tiktok', 'snapchat'] as const) {
+    if (parsed.data[network] === '') data[network] = null
+  }
 
   if (parsed.data.siret !== undefined) {
     const siret = parsed.data.siret || null

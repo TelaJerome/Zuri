@@ -8,6 +8,7 @@ import { useAuthStore } from '../lib/store'
 import { LABELS } from '../components/ui/SpecialtyBadge'
 import { useOpenConversation } from '../lib/messages'
 import { ClientSocials, clientLabel } from '../components/ui/ClientIdentity'
+import { SocialFields } from '../components/pro/ProSocials'
 import { formatPrice } from '../lib/format'
 
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
@@ -316,6 +317,9 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
     siret: profile.siret || '',
     postalCode: profile.postalCode || '',
     photoUrl: profile.photoUrl || '',
+    instagram: profile.instagram || '',
+    tiktok: profile.tiktok || '',
+    snapchat: profile.snapchat || '',
   })
   // Adresse telle que trouvée par le géocodage, affichée après l'enregistrement
   const [located, setLocated] = useState('')
@@ -419,8 +423,13 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
     try {
       const { data: savedProfile } = await api.put<ProProfile & { located: string | null }>('/pros/me/profile', {
         name: form.name, bio: form.bio, city: form.city, address: form.address, postalCode: form.postalCode,
-        siret: form.siret,
+        siret: form.siret, instagram: form.instagram, tiktok: form.tiktok, snapchat: form.snapchat,
       })
+      // Le serveur ne garde que le pseudo, même si la pro a collé un lien
+      const socials = {
+        instagram: savedProfile.instagram || '', tiktok: savedProfile.tiktok || '', snapchat: savedProfile.snapchat || '',
+      }
+      setForm((f) => ({ ...f, ...socials }))
       if (savedProfile.located) setLocated(savedProfile.located)
       const { data: savedServices } = await api.put<Service[]>('/pros/me/services', services.map(s => ({
         id: s.id.startsWith('new-') ? undefined : s.id,
@@ -436,14 +445,16 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
         startDate: p.startDate, endDate: p.endDate, reason: p.reason,
       })))
       const updated = {
-        ...profile, ...form, lat: savedProfile.lat, lng: savedProfile.lng,
+        ...profile, ...form, ...socials, lat: savedProfile.lat, lng: savedProfile.lng,
         services: savedServices, availabilities, unavailableDates: unavailablePeriods,
       }
       onSave(updated)
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
     } catch (err: any) {
-      setSaveError(err.response?.data?.message || 'L\'enregistrement a échoué, réessayez.')
+      const fields = err.response?.data?.errors?.fieldErrors ?? {}
+      const socialError = (fields.instagram ?? fields.tiktok ?? fields.snapchat)?.[0]
+      setSaveError(socialError || err.response?.data?.message || 'L\'enregistrement a échoué, réessayez.')
     } finally {
       setSaving(false)
     }
@@ -504,6 +515,7 @@ function ProfileEditor({ profile, onSave, onPhotoChange, onGalleryChange }: {
             placeholder="Parlez de votre expérience, vos spécialités..."
           />
         </div>
+        <SocialFields value={form} onChange={(changed) => setForm({ ...form, ...changed })} />
         <div>
           <label className="label">
             SIRET <span className="text-soft">(facultatif)</span>

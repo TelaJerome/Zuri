@@ -4,6 +4,7 @@ import api, { DEMO_MODE } from '../lib/api'
 import { Availability, ProProfile as ProProfileType, Service } from '../types'
 import { LABELS } from '../components/ui/SpecialtyBadge'
 import Gallery from '../components/pro/Gallery'
+import ProSocials from '../components/pro/ProSocials'
 import BookingPanel from '../components/booking/BookingPanel'
 import ProductCard from '../components/shop/ProductCard'
 import ContactProCard from '../components/booking/ContactProCard'
@@ -84,6 +85,7 @@ export default function ProProfilePage() {
                 </a>
               )}
             </p>
+            <ProSocials pro={pro} />
           </div>
           <a href="#prestations" className="btn-primary">Prendre rendez-vous</a>
         </div>

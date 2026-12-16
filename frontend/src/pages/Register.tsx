@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../lib/api'
 import { useAuthStore } from '../lib/store'
 import { User, Specialty } from '../types'
+import { SocialFields } from '../components/pro/ProSocials'
 import { LABELS } from '../components/ui/SpecialtyBadge'
 
 const SPECIALTIES: Specialty[] = ['COIFFURE', 'ESTHETIQUE', 'NAIL_ART', 'MASSAGE', 'MAQUILLAGE']
@@ -16,6 +17,7 @@ const FIELD_LABELS: Record<string, string> = {
   city: 'ville',
   specialties: 'spécialité',
   instagram: 'pseudo Instagram',
+  tiktok: 'pseudo TikTok',
   snapchat: 'pseudo Snapchat',
 }
 
@@ -49,7 +51,7 @@ export default function Register() {
   const [form, setForm] = useState({
     email: '', password: '', phone: '',
     name: '', siret: '', city: '',
-    instagram: '', snapchat: '',
+    instagram: '', tiktok: '', snapchat: '',
   })
   const [specialties, setSpecialties] = useState<Specialty[]>([])
   const [error, setError] = useState('')
@@ -228,6 +230,7 @@ export default function Register() {
                     ))}
                   </div>
                 </div>
+                <SocialFields value={form} onChange={(changed) => setForm({ ...form, ...changed })} />
               </>
             )}
 
