@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../lib/store'
 import { useOpenConversation } from '../../lib/messages'
 import { ProProfile } from '../../types'
+import { isDemoPro } from '../../lib/demoPros'
 
 // Encart « Une question ? » de la fiche pro : messagerie pour les clientes avec compte,
 // invitation à créer un compte pour les visiteuses
@@ -16,6 +17,7 @@ export default function ContactProCard({ pro }: { pro: ProProfile }) {
   if (user && user.role !== 'CLIENT') return null
 
   async function handleClick() {
+    if (isDemoPro(pro.id)) { setError('Profil de démonstration : la messagerie est désactivée.'); return }
     setLoading(true)
     setError('')
     try {

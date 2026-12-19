@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import L from 'leaflet'
-import api, { DEMO_MODE } from '../lib/api'
+import api, { DEMO_MODE, DEMO_PREVIEW } from '../lib/api'
+import { demoProsFor } from '../lib/demoPros'
 import { ProProfile, Specialty } from '../types'
 import ProRow from '../components/pro/ProRow'
 import { Coords, hasPosition } from '../lib/geo'
@@ -32,9 +33,11 @@ export default function ProList() {
     if (search) query.set('search', search)
     if (city) query.set('city', city)
     if (specialty) query.set('specialty', specialty)
+    const demo = DEMO_PREVIEW ? demoProsFor({ specialty, search, city }) : []
     api.get<ProProfile[]>(`/pros?${query}`)
-      .then(({ data }) => { if (!ignore) { setPros(data); setStatus('ready') } })
+      .then(({ data }) => { if (!ignore) { setPros([...data, ...demo]); setStatus('ready') } })
       .catch(async () => {
+        if (DEMO_PREVIEW) { if (!ignore) { setPros(demo); setStatus('ready') } return }
         if (!DEMO_MODE) { if (!ignore) { setPros([]); setStatus('error') } return }
         const { MOCK_PROS } = await import('../lib/mockData')
         const has = (p: ProProfile, text: string) => `${p.name} ${p.city}`.toLowerCase().includes(text.toLowerCase())

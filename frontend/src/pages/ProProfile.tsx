@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import api, { DEMO_MODE } from '../lib/api'
+import { DEMO_PROS, isDemoPro } from '../lib/demoPros'
 import { Availability, ProProfile as ProProfileType, Service } from '../types'
 import { LABELS } from '../components/ui/SpecialtyBadge'
 import Gallery from '../components/pro/Gallery'
@@ -31,6 +32,11 @@ export default function ProProfilePage() {
   useEffect(() => {
     setLoading(true)
     setService(null)
+    if (isDemoPro(id)) {
+      setPro(DEMO_PROS.find((p) => p.id === id) || null)
+      setLoading(false)
+      return
+    }
     api.get<ProProfileType>(`/pros/${id}`)
       .then(({ data }) => { setPro(data); setLoading(false) })
       .catch(() => {

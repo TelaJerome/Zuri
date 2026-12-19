@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import api from '../lib/api'
+import api, { DEMO_PREVIEW } from '../lib/api'
+import { demoProsFor } from '../lib/demoPros'
 import { HERO_PHOTO, PRO_PHOTO, SHOP_PHOTO, SPECIALTY_PHOTOS } from '../lib/photos'
 import { ProProfile } from '../types'
 import { LABELS, SPECIALTIES } from '../components/ui/SpecialtyBadge'
@@ -16,7 +17,11 @@ export default function Home() {
 
   useEffect(() => {
     // Sans réponse du serveur, l'accueil s'affiche simplement sans cette partie
-    api.get<ProProfile[]>('/pros').then(({ data }) => setPros(data.slice(0, 6))).catch(() => {})
+    // En aperçu démo, une pro fictive de chaque catégorie complète la sélection
+    const demo = DEMO_PREVIEW ? demoProsFor({}).filter((_, i) => i % 5 === 0) : []
+    api.get<ProProfile[]>('/pros')
+      .then(({ data }) => setPros([...data, ...demo].slice(0, 6)))
+      .catch(() => setPros(demo.slice(0, 6)))
   }, [])
 
   return (
