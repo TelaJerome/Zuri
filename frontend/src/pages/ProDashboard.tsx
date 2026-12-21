@@ -149,13 +149,13 @@ export default function ProDashboard() {
                         <div className="flex gap-2">
                           <button
                             onClick={() => api.patch(`/appointments/${apt.id}/status`, { status: 'CONFIRMED' }).then(() =>
-                              setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CONFIRMED' } : a))
+                              { setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CONFIRMED' } : a)); window.dispatchEvent(new Event('zuri:appointments-changed')) }
                             )}
                             className="btn-primary"
                           >{apt.depositAmount ? 'Acompte reçu, confirmer' : 'Confirmer'}</button>
                           <button
                             onClick={() => api.patch(`/appointments/${apt.id}/status`, { status: 'CANCELLED' }).then(() =>
-                              setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CANCELLED' } : a))
+                              { setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CANCELLED' } : a)); window.dispatchEvent(new Event('zuri:appointments-changed')) }
                             )}
                             className="btn-mute"
                           >Refuser</button>
