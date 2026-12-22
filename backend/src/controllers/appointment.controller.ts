@@ -14,13 +14,6 @@ const bookSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   notes: z.string().max(1000).optional(),
-  guest: z
-    .object({
-      name: z.string().trim().min(2).max(100),
-      email: z.string().trim().email(),
-      phone: z.string().trim().min(6).max(20),
-    })
-    .optional(),
 })
 
 // La cliente qui a réservé reçoit le lien de paiement, pas le reste des réglages de la pro
@@ -47,12 +40,13 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
     res.status(400).json({ message: 'Données invalides', errors: parsed.error.flatten() })
     return
   }
-  const { proId, serviceId, date, startTime, notes, guest } = parsed.data
+  const { proId, serviceId, date, startTime, notes } = parsed.data
 
-  // Une cliente connectée réserve avec son compte ; sinon il faut ses coordonnées
+  // Réservation uniquement avec un compte cliente (créé si besoin dans le formulaire de réservation).
+  // 403 et non 401 : le site garde le formulaire au lieu de renvoyer vers la page de connexion
   const clientId = req.user?.role === 'CLIENT' ? req.user.userId : null
-  if (!clientId && !guest) {
-    res.status(400).json({ message: 'Indiquez votre nom, votre email et votre téléphone' })
+  if (!clientId) {
+    res.status(403).json({ message: 'Créez un compte cliente ou connectez-vous pour réserver' })
     return
   }
 
@@ -108,11 +102,6 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
   const appointment = await prisma.appointment.create({
     data: {
       clientId,
-      ...(!clientId && guest && {
-        guestName: guest.name,
-        guestEmail: guest.email,
-        guestPhone: guest.phone,
-      }),
       proId,
       serviceId,
       date: dateObj,

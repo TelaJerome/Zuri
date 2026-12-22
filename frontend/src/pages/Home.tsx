@@ -71,7 +71,7 @@ export default function Home() {
         <div className={`${wrap} grid md:grid-cols-3 gap-8 md:gap-10`}>
           {[
             ['Recherchez', 'Par prestation, par ville ou directement sur la carte.'],
-            ['Réservez', 'Choisissez un créneau libre, avec ou sans compte.'],
+            ['Réservez', 'Choisissez un créneau libre et créez votre compte en même temps.'],
             ['Profitez', 'Une question avant le rendez-vous ? Écrivez à votre pro.'],
           ].map(([name, text]) => (
             <div key={name} className="border-t-2 border-taupe pt-4">

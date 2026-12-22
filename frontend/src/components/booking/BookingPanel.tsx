@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { format, isValid } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { Appointment, ProProfile, Service, TimeSlot } from '../../types'
+import { Appointment, ProProfile, Service, TimeSlot, User } from '../../types'
 import { useAuthStore } from '../../lib/store'
 import api, { DEMO_MODE } from '../../lib/api'
 import { isDemoPro } from '../../lib/demoPros'
@@ -10,7 +10,6 @@ import BookingCalendar from './BookingCalendar'
 import DepositNotice from './DepositNotice'
 import { formatPrice } from '../../lib/format'
 import { depositFor } from '../../lib/deposit'
-import { TEST_MODE } from '../../lib/testMode'
 
 interface Props {
   pro: ProProfile
@@ -43,7 +42,7 @@ function generateMockSlots(date: Date, availabilities: { dayOfWeek: number; star
 }
 
 export default function BookingPanel({ pro, service, initialDate }: Props) {
-  const { user } = useAuthStore()
+  const { user, setAuth } = useAuthStore()
   const navigate = useNavigate()
 
   const [selectedDate, setSelectedDate] = useState<Date | null>(() => {
@@ -54,14 +53,20 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
-  const [guest, setGuest] = useState({ name: '', email: user?.email ?? '', phone: '' })
+  // Sans compte, la cliente crée le sien (ou se connecte) au moment de réserver
+  const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup')
+  const [account, setAccount] = useState({ name: '', email: '', phone: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [booked, setBooked] = useState<Appointment | null>(null)
   const confirmation = useRef<HTMLDivElement>(null)
 
-  // Seule une cliente connectée réserve avec son compte ; les autres donnent leurs coordonnées
+  // Les réservations se font avec un compte cliente
   const isClient = user?.role === 'CLIENT'
+  const otherRole = !!user && !isClient
+  const accountReady = authMode === 'login'
+    ? account.email.includes('@') && account.password.length > 0
+    : account.name.trim().length >= 2 && account.email.includes('@') && account.phone.trim().length >= 6 && account.password.length >= 6
 
   // Le formulaire, plus long, disparaît : sans ça, la confirmation se retrouve au-dessus de l'écran
   useEffect(() => { if (booked) confirmation.current?.scrollIntoView({ block: 'start' }) }, [booked])
@@ -103,22 +108,46 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
     setError('')
     setLoading(true)
     try {
+      if (!user) {
+        // Création du compte (ou connexion) juste avant la réservation, sans quitter la page
+        const email = account.email.trim()
+        try {
+          const { data } = authMode === 'signup'
+            ? await api.post<{ token: string; user: User }>('/auth/register/client', {
+                name: account.name.trim(), email, phone: account.phone.trim(), password: account.password,
+              })
+            : await api.post<{ token: string; user: User }>('/auth/login', { email, password: account.password })
+          if (data.user.role !== 'CLIENT') {
+            setError('Ce compte n\'est pas un compte cliente : créez-en un avec un autre email pour réserver.')
+            return
+          }
+          setAuth(data.user, data.token)
+        } catch (err: any) {
+          const status = err.response?.status
+          const fields = Object.keys(err.response?.data?.errors?.fieldErrors ?? {})
+          if (status === 409) {
+            setAuthMode('login')
+            setError('Cet email a déjà un compte : entrez votre mot de passe pour réserver.')
+          } else if (status === 401) {
+            setError('Email ou mot de passe incorrect.')
+          } else if (fields.length) {
+            setError('Vérifiez votre nom, votre email, votre téléphone et votre mot de passe (6 caractères minimum).')
+          } else {
+            setError(err.response?.data?.message || 'La création du compte a échoué.')
+          }
+          return
+        }
+      }
       const { data } = await api.post<Appointment>('/appointments', {
         proId: pro.id,
         serviceId: service.id,
         date: format(selectedDate, 'yyyy-MM-dd'),
         startTime: selectedSlot,
         notes: notes || undefined,
-        ...(!isClient && { guest }),
       })
       setBooked(data)
     } catch (err: any) {
-      const fields = Object.keys(err.response?.data?.errors?.fieldErrors ?? {})
-      setError(
-        fields.includes('guest')
-          ? 'Vérifiez votre nom, votre email et votre téléphone.'
-          : err.response?.data?.message || 'Erreur lors de la réservation'
-      )
+      setError(err.response?.data?.message || 'Erreur lors de la réservation')
     } finally {
       setLoading(false)
     }
@@ -134,34 +163,17 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
         </div>
         <h3 className="text-lg font-semibold mb-2">{booked.depositUrl ? 'Plus qu\'une étape' : 'Rendez-vous réservé !'}</h3>
         <p className="text-sm text-soft mb-4">
-          Votre demande a été envoyée à {pro.name}.{' '}
-          {isClient
-            ? 'Vous recevrez une confirmation prochainement.'
-            : `Elle vous contactera au ${guest.phone} ou à ${guest.email} pour confirmer.`}
+          Votre demande a été envoyée à {pro.name}. Vous serez prévenue ici dès qu'elle l'aura confirmée,
+          et vous retrouverez ce rendez-vous dans « Mes rendez-vous ».
         </p>
         {booked.depositUrl && (
           <div className="mb-4 space-y-3">
             <DepositNotice appointment={booked} proName={pro.name} />
-            {!isClient && !TEST_MODE && (
-              <p className="text-xs text-soft">
-                Sans compte, vous ne retrouverez pas ce bouton plus tard : payez maintenant ou gardez cette page ouverte.
-              </p>
-            )}
           </div>
         )}
-        {isClient ? (
-          <button onClick={() => navigate('/mes-rendez-vous')} className={booked.depositUrl ? 'btn-mute' : 'btn-primary'}>
-            Voir mes rendez-vous
-          </button>
-        ) : !user && (
-          <p className="text-xs text-soft">
-            Avec un{' '}
-            <button onClick={() => navigate('/inscription')} className="text-gold underline">
-              compte cliente
-            </button>
-            , vous pourriez aussi échanger par message avec {pro.name}.
-          </p>
-        )}
+        <button onClick={() => navigate('/mes-rendez-vous')} className={booked.depositUrl ? 'btn-mute' : 'btn-primary'}>
+          Voir mes rendez-vous
+        </button>
       </div>
     )
   }
@@ -252,17 +264,45 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
         </div>
       )}
 
-      {/* Coordonnées, pour une réservation sans compte cliente */}
-      {selectedSlot && !isClient && (
+      {/* Sans compte : inscription (ou connexion) dans le formulaire, sans perdre le créneau choisi */}
+      {selectedSlot && !user && (
         <div className="space-y-3">
-          <label className="label">Vos coordonnées</label>
-          <input type="text" className="input" placeholder="Nom et prénom" autoComplete="name"
-            value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} />
-          <input type="email" className="input" placeholder="votre@email.fr" autoComplete="email"
-            value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} />
-          <input type="tel" className="input" placeholder="06 00 00 00 00" autoComplete="tel"
-            value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} />
+          <div>
+            <p className="label !mb-0.5">{authMode === 'signup' ? 'Créez votre compte pour réserver' : 'Connectez-vous pour réserver'}</p>
+            <p className="text-xs text-soft">
+              {authMode === 'signup'
+                ? 'Il vous servira à suivre vos rendez-vous et à échanger avec la professionnelle.'
+                : 'Votre créneau reste sélectionné.'}
+            </p>
+          </div>
+          {authMode === 'signup' && (
+            <input type="text" className="input" placeholder="Prénom et nom" autoComplete="name" aria-label="Prénom et nom"
+              value={account.name} onChange={(e) => setAccount({ ...account, name: e.target.value })} />
+          )}
+          <input type="email" className="input" placeholder="votre@email.fr" autoComplete="email" aria-label="Email"
+            value={account.email} onChange={(e) => setAccount({ ...account, email: e.target.value })} />
+          {authMode === 'signup' && (
+            <input type="tel" className="input" placeholder="Téléphone (06 00 00 00 00)" autoComplete="tel" aria-label="Téléphone"
+              value={account.phone} onChange={(e) => setAccount({ ...account, phone: e.target.value })} />
+          )}
+          <input type="password" className="input" aria-label="Mot de passe"
+            placeholder={authMode === 'signup' ? 'Mot de passe (6 caractères minimum)' : 'Mot de passe'}
+            autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+            value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} />
+          <p className="text-xs text-soft">
+            {authMode === 'signup' ? 'Déjà un compte ? ' : 'Pas encore de compte ? '}
+            <button type="button" className="text-gold underline"
+              onClick={() => { setAuthMode(authMode === 'signup' ? 'login' : 'signup'); setError('') }}>
+              {authMode === 'signup' ? 'Connectez-vous' : 'Créez-le ici'}
+            </button>
+          </p>
         </div>
+      )}
+
+      {otherRole && (
+        <p className="text-sm bg-cream rounded-xl px-4 py-3">
+          Les réservations se font avec un compte cliente. Déconnectez-vous puis réservez avec un compte cliente.
+        </p>
       )}
 
       {error && (
@@ -276,22 +316,13 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
         onClick={handleBook}
         disabled={
           !selectedDate || !selectedSlot || loading ||
-          (!isClient && (guest.name.trim().length < 2 || !guest.email.includes('@') || guest.phone.trim().length < 6))
+          otherRole || (!user && !accountReady)
         }
         className="btn-primary w-full"
       >
-        {loading ? 'Réservation...' : selectedSlot ? `Réserver à ${selectedSlot}` : 'Réserver'}
+        {loading ? 'Réservation...' : selectedSlot ? (user ? `Réserver à ${selectedSlot}` : `${authMode === 'signup' ? 'Créer mon compte' : 'Me connecter'} et réserver à ${selectedSlot}`) : 'Réserver'}
       </button>
 
-      {!user && (
-        <p className="text-xs text-center text-soft">
-          Pas besoin de compte. Déjà cliente ?{' '}
-          <button onClick={() => navigate('/connexion')} className="text-gold underline">
-            Connectez-vous
-          </button>{' '}
-          pour retrouver vos rendez-vous.
-        </p>
-      )}
     </div>
   )
 }
