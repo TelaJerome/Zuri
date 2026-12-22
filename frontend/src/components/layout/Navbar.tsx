@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore, useCartStore } from '../../lib/store'
 import { useUnreadCount } from '../../lib/messages'
+import { usePendingRequests } from '../../lib/appointments'
 import { LABELS, SPECIALTIES } from '../ui/SpecialtyBadge'
 import SearchBar from '../pro/SearchBar'
 
@@ -20,6 +21,7 @@ export default function Navbar() {
   const { user, logout } = useAuthStore()
   const cartItems = useCartStore((s) => s.items)
   const unread = useUnreadCount()
+  const requests = usePendingRequests() ?? 0
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
@@ -71,7 +73,13 @@ export default function Navbar() {
                   </Link>
                 )}
                 {user.role === 'CLIENT' && <Link to="/mes-rendez-vous" className={userLink}>Mes RDV</Link>}
-                {user.role === 'PRO' && <Link to="/pro/dashboard" className={userLink}>Mon espace</Link>}
+                {user.role === 'PRO' && (
+                  <Link to="/pro/dashboard" className={userLink}
+                    aria-label={requests > 0 ? `Mon espace, ${requests} demande${requests > 1 ? 's' : ''} de rendez-vous` : undefined}>
+                    Mon espace
+                    {requests > 0 && <span className={counter}>{requests > 9 ? '9+' : requests}</span>}
+                  </Link>
+                )}
                 {user.role === 'ADMIN' && <Link to="/admin" className={userLink}>Admin</Link>}
                 <button onClick={handleLogout} aria-label="Déconnexion" title="Déconnexion" className="btn-mute !px-3">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

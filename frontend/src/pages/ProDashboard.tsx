@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { APPOINTMENTS_CHANGED, usePendingRequests } from '../lib/appointments'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import api from '../lib/api'
@@ -24,15 +25,19 @@ export default function ProDashboard() {
   // L'éditeur n'est affiché qu'avec le profil à jour : enregistrer une copie ancienne effacerait des données
   const [profileState, setProfileState] = useState<'loading' | 'ready' | 'error'>('loading')
   const openConversation = useOpenConversation()
+  const requests = usePendingRequests()
+
+  // Recharge l'agenda à l'ouverture et dès qu'une nouvelle demande arrive
+  useEffect(() => {
+    api.get<Appointment[]>('/appointments/pro')
+      .then(({ data }) => setAppointments(data))
+      .catch(() => {})
+  }, [requests])
 
   useEffect(() => {
     api.get('/auth/me')
       .then(({ data }) => { setProfile(data.proProfile); setProfileState('ready') })
       .catch(() => setProfileState('error'))
-
-    api.get<Appointment[]>('/appointments/pro')
-      .then(({ data }) => setAppointments(data))
-      .catch(() => {})
 
     api.get<Product[]>('/products')
       .then(({ data }) => {
@@ -51,6 +56,9 @@ export default function ProDashboard() {
   }
 
   const upcoming = appointments.filter((a) => new Date(a.date) >= new Date() && a.status !== 'CANCELLED')
+  // Mêmes demandes que la bulle du menu : à venir et sans réponse
+  const today = format(new Date(), 'yyyy-MM-dd')
+  const pending = appointments.filter((a) => a.status === 'PENDING' && a.date.slice(0, 10) >= today).length
 
   function handleProfileSave(updated: ProProfile) {
     setProfile(updated)
@@ -98,6 +106,12 @@ export default function ProDashboard() {
       {/* Agenda */}
       {tab === 'agenda' && (
         <div className="space-y-4">
+          {pending > 0 && (
+            <div role="status" className="bg-rose rounded-xl px-4 py-3 text-sm">
+              <span className="font-semibold">{pending > 1 ? `${pending} demandes attendent` : 'Une demande attend'} votre réponse.</span>{' '}
+              Confirmez ou refusez {pending > 1 ? 'chaque demande' : 'la demande'} ci-dessous.
+            </div>
+          )}
           {appointments.length === 0 ? (
             <div className="text-center py-16">
               <p className="text-2xl text-soft mb-2">Aucun rendez-vous</p>
@@ -149,13 +163,19 @@ export default function ProDashboard() {
                         <div className="flex gap-2">
                           <button
                             onClick={() => api.patch(`/appointments/${apt.id}/status`, { status: 'CONFIRMED' }).then(() =>
+                              {
                               setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CONFIRMED' } : a))
+                              window.dispatchEvent(new Event(APPOINTMENTS_CHANGED))
+                            }
                             )}
                             className="btn-primary"
                           >{apt.depositAmount ? 'Acompte reçu, confirmer' : 'Confirmer'}</button>
                           <button
                             onClick={() => api.patch(`/appointments/${apt.id}/status`, { status: 'CANCELLED' }).then(() =>
+                              {
                               setAppointments(prev => prev.map(a => a.id === apt.id ? { ...a, status: 'CANCELLED' } : a))
+                              window.dispatchEvent(new Event(APPOINTMENTS_CHANGED))
+                            }
                             )}
                             className="btn-mute"
                           >Refuser</button>

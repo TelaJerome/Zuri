@@ -169,6 +169,21 @@ export async function getProAppointments(req: AuthRequest, res: Response) {
   res.json(appointments)
 }
 
+// Demandes à venir auxquelles la pro n'a pas encore répondu (bulle de notification)
+export async function getProPendingCount(req: AuthRequest, res: Response) {
+  const pro = await prisma.proProfile.findUnique({ where: { userId: req.user!.userId }, select: { id: true } })
+  if (!pro) {
+    res.json({ count: 0 })
+    return
+  }
+  // Les dates des rendez-vous sont celles de Paris, enregistrées à minuit UTC
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
+  const count = await prisma.appointment.count({
+    where: { proId: pro.id, status: 'PENDING', date: { gte: new Date(`${today}T00:00:00Z`) } },
+  })
+  res.json({ count })
+}
+
 export async function updateAppointmentStatus(req: AuthRequest, res: Response) {
   const { status } = req.body
   if (!['CONFIRMED', 'CANCELLED'].includes(status)) {
