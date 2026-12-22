@@ -3,6 +3,7 @@ import Navbar from './Navbar'
 import Footer from './Footer'
 import FeedbackButton from './FeedbackButton'
 import RequestsNotice from './RequestsNotice'
+import UpdatesNotice from './UpdatesNotice'
 import { TEST_MODE } from '../../lib/testMode'
 
 export default function Layout() {
@@ -19,6 +20,7 @@ export default function Layout() {
       </main>
       <Footer />
       <RequestsNotice />
+      <UpdatesNotice />
       {TEST_MODE && <FeedbackButton />}
     </div>
   )

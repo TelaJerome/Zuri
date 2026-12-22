@@ -5,6 +5,7 @@ import api from '../lib/api'
 import { Appointment } from '../types'
 import DepositNotice from '../components/booking/DepositNotice'
 import { useOpenConversation } from '../lib/messages'
+import { markUpdatesSeen } from '../lib/appointments'
 
 const STATUS_LABELS: Record<string, { label: string; class: string }> = {
   PENDING: { label: 'En attente', class: 'bg-amber-50 text-amber-700 border-amber-200' },
@@ -120,6 +121,9 @@ export default function MyAppointments() {
       setLoading(false)
     })
   }, [tab])
+
+  // Les réponses des pros sont sous les yeux de la cliente : la notification disparaît
+  useEffect(() => { markUpdatesSeen() }, [])
 
   async function cancel(id: string) {
     if (!confirm('Annuler ce rendez-vous ?')) return

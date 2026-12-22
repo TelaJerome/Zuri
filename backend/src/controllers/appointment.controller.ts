@@ -209,7 +209,29 @@ export async function updateAppointmentStatus(req: AuthRequest, res: Response) {
 
   const updated = await prisma.appointment.update({
     where: { id: req.params.id },
-    data: { status },
+    // Réponse de la pro : la cliente avec compte en est prévenue sur le site
+    data: { status, clientUnseen: !!isPro && !!appointment.clientId },
   })
   res.json(updated)
+}
+
+// Réponses des pros que la cliente n'a pas encore vues (notification)
+export async function getMyUpdates(req: AuthRequest, res: Response) {
+  const updates = await prisma.appointment.findMany({
+    where: { clientId: req.user!.userId, clientUnseen: true },
+    select: {
+      id: true, status: true, date: true, startTime: true,
+      service: { select: { name: true } }, pro: { select: { name: true } },
+    },
+    orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+  })
+  res.json(updates)
+}
+
+export async function markMyUpdatesSeen(req: AuthRequest, res: Response) {
+  await prisma.appointment.updateMany({
+    where: { clientId: req.user!.userId, clientUnseen: true },
+    data: { clientUnseen: false },
+  })
+  res.json({ ok: true })
 }

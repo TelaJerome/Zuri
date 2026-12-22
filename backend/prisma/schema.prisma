@@ -163,6 +163,8 @@ model Appointment {
   depositAmount Float?
   depositDueAt  DateTime?
   depositTerms  String?
+  // Vrai quand la pro a confirmé ou refusé et que la cliente (avec compte) n'a pas encore vu la réponse
+  clientUnseen  Boolean       @default(false)
   createdAt DateTime          @default(now())
 }
 

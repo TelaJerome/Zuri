@@ -1,7 +1,7 @@
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore, useCartStore } from '../../lib/store'
 import { useUnreadCount } from '../../lib/messages'
-import { usePendingRequests } from '../../lib/appointments'
+import { useAppointmentUpdates, usePendingRequests } from '../../lib/appointments'
 import { LABELS, SPECIALTIES } from '../ui/SpecialtyBadge'
 import SearchBar from '../pro/SearchBar'
 
@@ -22,6 +22,7 @@ export default function Navbar() {
   const cartItems = useCartStore((s) => s.items)
   const unread = useUnreadCount()
   const requests = usePendingRequests() ?? 0
+  const answers = useAppointmentUpdates().length
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
@@ -72,7 +73,13 @@ export default function Navbar() {
                     {unread > 0 && <span className={counter}>{unread > 9 ? '9+' : unread}</span>}
                   </Link>
                 )}
-                {user.role === 'CLIENT' && <Link to="/mes-rendez-vous" className={userLink}>Mes RDV</Link>}
+                {user.role === 'CLIENT' && (
+                  <Link to="/mes-rendez-vous" className={userLink}
+                    aria-label={answers > 0 ? `Mes rendez-vous, ${answers} réponse${answers > 1 ? 's' : ''}` : undefined}>
+                    Mes RDV
+                    {answers > 0 && <span className={counter}>{answers > 9 ? '9+' : answers}</span>}
+                  </Link>
+                )}
                 {user.role === 'PRO' && (
                   <Link to="/pro/dashboard" className={userLink}
                     aria-label={requests > 0 ? `Mon espace, ${requests} demande${requests > 1 ? 's' : ''} de rendez-vous` : undefined}>
