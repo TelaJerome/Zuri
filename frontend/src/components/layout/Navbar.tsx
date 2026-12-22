@@ -6,7 +6,7 @@ import { LABELS, SPECIALTIES } from '../ui/SpecialtyBadge'
 import SearchBar from '../pro/SearchBar'
 
 const PAGES = [
-  { to: '/professionnelles', label: 'Professionnelles' },
+  { to: '/professionnelles', label: 'Prendre rendez-vous' },
   { to: '/carte', label: 'Carte' },
   { to: '/boutique', label: 'Boutique' },
 ]
@@ -111,7 +111,7 @@ export default function Navbar() {
         {PAGES.map((p) => {
           const onMap = onResults && params.get('vue') === 'carte'
           const isActive = p.to === '/carte' ? onMap : pathname === p.to && !onMap
-          return <Link key={p.to} to={p.to} aria-current={isActive ? 'page' : undefined} className={`${pageLink({ isActive })} px-3 py-3`}>{p.label}</Link>
+          return <Link key={p.to} to={p.to} aria-current={isActive ? 'page' : undefined} className={`${pageLink({ isActive })} px-3 py-3 whitespace-nowrap`}>{p.label}</Link>
         })}
       </nav>
     </>

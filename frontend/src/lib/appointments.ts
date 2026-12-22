@@ -26,10 +26,13 @@ export function usePendingRequests() {
     const timer = setInterval(load, POLL_MS)
     // Remis à jour dès que la pro confirme ou refuse une demande
     window.addEventListener(APPOINTMENTS_CHANGED, load)
+    // Et quand la pro revient sur l'onglet du site
+    window.addEventListener('focus', load)
     return () => {
       active = false
       clearInterval(timer)
       window.removeEventListener(APPOINTMENTS_CHANGED, load)
+      window.removeEventListener('focus', load)
     }
   }, [isPro])
 
@@ -66,10 +69,12 @@ export function useAppointmentUpdates() {
     load()
     const timer = setInterval(load, POLL_MS)
     window.addEventListener(UPDATES_SEEN, load)
+    window.addEventListener('focus', load)
     return () => {
       active = false
       clearInterval(timer)
       window.removeEventListener(UPDATES_SEEN, load)
+      window.removeEventListener('focus', load)
     }
   }, [isClient])
 
