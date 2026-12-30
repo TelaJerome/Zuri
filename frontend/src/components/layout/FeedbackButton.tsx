@@ -5,7 +5,7 @@ import { useAuthStore } from '../../lib/store'
 
 const RATINGS = ['Très déçue', 'Plutôt déçue', 'Correct', 'Bien', 'J\'adore']
 
-// Bouton flottant de la version test : une note et un commentaire, lus dans l'espace admin
+// Bouton flottant : une note et un commentaire, lus dans l'espace admin
 export default function FeedbackButton() {
   const { user } = useAuthStore()
   const { pathname } = useLocation()
@@ -77,7 +77,7 @@ export default function FeedbackButton() {
             {sent ? (
               <>
                 <p className="text-sm text-soft mb-5">
-                  Votre avis est enregistré. Vous pouvez en laisser d'autres au fil de vos essais.
+                  Votre avis est enregistré. Vous pouvez en laisser d'autres quand vous voulez.
                 </p>
                 <button onClick={() => setOpen(false)} className="btn-primary w-full">Fermer</button>
               </>

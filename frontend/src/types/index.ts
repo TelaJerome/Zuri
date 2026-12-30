@@ -140,7 +140,7 @@ export interface CartItem {
   quantity: number
 }
 
-// Avis laissé pendant la version test (espace admin)
+// Avis laissé sur le site (espace admin)
 export interface Feedback {
   id: string
   name: string | null

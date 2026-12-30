@@ -4,7 +4,6 @@ import { fr } from 'date-fns/locale'
 import { Appointment, ProProfile, Service, TimeSlot, User } from '../../types'
 import { useAuthStore } from '../../lib/store'
 import api, { DEMO_MODE } from '../../lib/api'
-import { isDemoPro } from '../../lib/demoPros'
 import { useNavigate } from 'react-router-dom'
 import BookingCalendar from './BookingCalendar'
 import DepositNotice from './DepositNotice'
@@ -80,11 +79,6 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
     let ignore = false
     setSelectedSlot(null)
     setSlotsLoading(true)
-    if (isDemoPro(pro.id)) {
-      setSlots(generateMockSlots(selectedDate, pro.availabilities || []))
-      setSlotsLoading(false)
-      return
-    }
     api.get<TimeSlot[]>(`/pros/${pro.id}/slots?date=${format(selectedDate, 'yyyy-MM-dd')}&serviceId=${service.id}`)
       .then(({ data }) => { if (!ignore) setSlots(data) })
       .catch(() => {
@@ -101,10 +95,6 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
 
   async function handleBook() {
     if (!service || !selectedDate || !selectedSlot) return
-    if (isDemoPro(pro.id)) {
-      setError('Profil de démonstration : la réservation est désactivée.')
-      return
-    }
     setError('')
     setLoading(true)
     try {
