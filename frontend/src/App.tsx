@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import Home from './pages/Home'
 import Login from './pages/Login'
@@ -15,7 +15,9 @@ import { useAuthStore } from './lib/store'
 
 function ProtectedRoute({ children, role }: { children: React.ReactNode; role?: string | string[] }) {
   const { user } = useAuthStore()
-  if (!user) return <Navigate to="/connexion" replace />
+  const { pathname } = useLocation()
+  // Après la connexion, retour à la page demandée (lien d'un email, par exemple)
+  if (!user) return <Navigate to={`/connexion?retour=${encodeURIComponent(pathname)}`} replace />
   const allowed = typeof role === 'string' ? [role] : role
   if (allowed && !allowed.includes(user.role)) return <Navigate to="/" replace />
   return <>{children}</>

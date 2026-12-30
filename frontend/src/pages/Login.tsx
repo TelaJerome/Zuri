@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api, { DEMO_MODE } from '../lib/api'
 import { useAuthStore } from '../lib/store'
 import { mockLogin } from '../lib/mockAuth'
@@ -12,6 +12,10 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const { setAuth } = useAuthStore()
   const navigate = useNavigate()
+  // Page demandée avant la connexion, seulement si elle est sur le site
+  const [params] = useSearchParams()
+  const back = params.get('retour')
+  const backTo = back && /^\/(?![/\\])/.test(back) && !back.startsWith('/connexion') ? back : null
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -20,7 +24,8 @@ export default function Login() {
     try {
       const { data } = await api.post<{ token: string; user: User }>('/auth/login', { email, password })
       setAuth(data.user, data.token)
-      if (data.user.role === 'PRO') navigate('/pro/dashboard')
+      if (backTo) navigate(backTo, { replace: true })
+      else if (data.user.role === 'PRO') navigate('/pro/dashboard')
       else if (data.user.role === 'ADMIN') navigate('/admin')
       else navigate('/')
     } catch (err: any) {

@@ -6,6 +6,7 @@ import { isWithinBookingHorizon, proSlots } from './pro.controller'
 import { appointmentSpan, parisNow, toMinutes, wallTime } from '../lib/slots'
 import { PRIVATE_PRO_FIELDS } from '../lib/publicPro'
 import { depositAmount, depositDueAt, depositMessage, depositUrl } from '../lib/deposit'
+import { mailNewRequest, mailProAnswer } from '../lib/appointmentMails'
 import { CLIENT_FOR_PRO } from '../utils/social'
 
 const bookSchema = z.object({
@@ -107,6 +108,8 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
     await sendDepositMessage(clientId, service.pro, body).catch((err) => console.error('Message d\'acompte non envoyé', err))
   }
 
+  // Sans attendre l'envoi : la réservation est faite, l'email ne doit ni la ralentir ni la faire échouer
+  mailNewRequest(appointment.id).catch((err) => console.error('Emails de demande non envoyés', err))
   res.status(201).json(withDepositUrl(appointment))
 }
 
@@ -188,6 +191,10 @@ export async function updateAppointmentStatus(req: AuthRequest, res: Response) {
     // Réponse de la pro : la cliente avec compte en est prévenue sur le site
     data: { status, clientUnseen: !!isPro && !!appointment.clientId },
   })
+  // Seulement si la réponse change, pour ne pas envoyer deux fois le même email
+  if (isPro && appointment.status !== status) {
+    mailProAnswer(updated.id, appointment.status).catch((err) => console.error('Email de réponse non envoyé', err))
+  }
   res.json(updated)
 }
 

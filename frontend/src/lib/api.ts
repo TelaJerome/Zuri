@@ -19,7 +19,7 @@ api.interceptors.response.use(
     const isAuthRequest = url.startsWith('/auth/login') || url.startsWith('/auth/register')
     if (err.response?.status === 401 && !isAuthRequest) {
       localStorage.removeItem('zuri_token')
-      window.location.href = '/connexion'
+      window.location.href = `/connexion?retour=${encodeURIComponent(window.location.pathname)}`
     }
     return Promise.reject(err)
   }
