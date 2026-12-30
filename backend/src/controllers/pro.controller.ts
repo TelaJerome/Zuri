@@ -82,7 +82,7 @@ function availabilityError(ranges: { dayOfWeek: number; startTime: string; endTi
   return null
 }
 
-// Jours affichés dans la liste des pros : à partir de demain, ou d'aujourd'hui si une session a des places
+// Jours affichés dans la liste des pros : dès aujourd'hui s'il reste des places, sinon à partir de demain
 const PREVIEW_DAYS = 3
 
 export async function listPros(req: Request, res: Response) {

@@ -4,11 +4,10 @@ import {
   startOfDay, startOfMonth, startOfWeek, endOfWeek,
 } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { sessionOn } from '../../lib/sessions'
+import { parisNow, sessionOn } from '../../lib/sessions'
 import { Availability, ProSession, UnavailablePeriod } from '../../types'
 
-// Les clientes peuvent réserver de demain jusqu'à 1 mois à l'avance (même limite côté serveur),
-// et dès aujourd'hui pendant une session
+// Les clientes peuvent réserver d'aujourd'hui jusqu'à 1 mois à l'avance (même limite côté serveur)
 export const BOOKING_HORIZON_MONTHS = 1
 
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -16,30 +15,31 @@ const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 interface Props {
   selected: Date | null
   onSelect: (date: Date) => void
-  availabilities: Pick<Availability, 'dayOfWeek'>[]
+  availabilities: Pick<Availability, 'dayOfWeek' | 'endTime'>[]
   unavailableDates?: Pick<UnavailablePeriod, 'startDate' | 'endDate'>[]
   sessions?: ProSession[]
 }
 
 export default function BookingCalendar({ selected, onSelect, availabilities, unavailableDates = [], sessions = [] }: Props) {
   const today = startOfDay(new Date())
-  const firstDay = addDays(today, 1)
   const lastDay = addMonths(today, BOOKING_HORIZON_MONTHS)
 
-  const workDays = new Set(availabilities.map((a) => a.dayOfWeek))
+  // Aujourd'hui ne compte que si la journée de la pro n'est pas finie
+  const worksOn = (date: Date) =>
+    availabilities.some((a) => a.dayOfWeek === date.getDay() && `${format(date, 'yyyy-MM-dd')}T${a.endTime}` > parisNow())
   const isOff = (date: Date) => {
     const key = format(date, 'yyyy-MM-dd')
     return unavailableDates.some((p) => key >= p.startDate.slice(0, 10) && key <= p.endDate.slice(0, 10))
   }
   const isBookable = (date: Date) =>
     !isBefore(date, today) && !isAfter(date, lastDay) &&
-    (sessionOn(sessions, format(date, 'yyyy-MM-dd')) || (!isBefore(date, firstDay) && workDays.has(date.getDay()) && !isOff(date)))
+    (sessionOn(sessions, format(date, 'yyyy-MM-dd')) || (worksOn(date) && !isOff(date)))
 
   // Ouvert sur le mois du jour choisi, sinon du premier jour possible (fin décembre, ce peut être janvier)
   const [month, setMonth] = useState(() => {
     if (selected && !isBefore(selected, today)) return startOfMonth(selected)
     for (let d = today; !isAfter(d, lastDay); d = addDays(d, 1)) if (isBookable(d)) return startOfMonth(d)
-    return startOfMonth(firstDay)
+    return startOfMonth(today)
   })
 
   // Grille du lundi au dimanche couvrant tout le mois affiché

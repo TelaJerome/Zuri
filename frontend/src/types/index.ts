@@ -50,7 +50,7 @@ export interface ProProfile {
   depositPercent?: boolean
   depositHours?: number
   depositTerms?: string | null
-  // Dans la liste des pros : prochains jours (dès aujourd'hui si une session a des places)
+  // Dans la liste des pros : prochains jours (dès aujourd'hui s'il reste des places)
   nextDays?: { date: string; morning: boolean; afternoon: boolean; night: boolean }[]
   // Facultatifs et absents des réponses publiques : seuls la pro et l'admin les reçoivent
   siret?: string | null

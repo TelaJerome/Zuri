@@ -57,9 +57,8 @@ export function bookableSlots({ day, availabilities, absences, sessions, appoint
 }) {
   const date = new Date(`${day}T00:00:00Z`)
   const dayStart = date.getTime()
-  // Les horaires habituels se réservent à partir du lendemain ; une session, tout de suite
   const weekly: Span[] =
-    day > now.slice(0, 10) && !isAbsent(date, absences)
+    !isAbsent(date, absences)
       ? availabilities
           .filter((a) => a.dayOfWeek === date.getUTCDay())
           .map((a) => span({ startsAt: `${day}T${a.startTime}`, endsAt: `${day}T${a.endTime}` }))

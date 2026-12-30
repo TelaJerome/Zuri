@@ -18,6 +18,7 @@ function nextHalfHour() {
 
 // Ce qui empêche d'enregistrer, sinon null (mêmes règles que le serveur)
 function errorOf(s: ProSession) {
+  if (s.breaks.some((b) => !timeOf(b.startsAt) || !timeOf(b.endsAt))) return 'Choisissez les heures de la pause.'
   if (s.endsAt <= s.startsAt) return 'La fin doit être après le début.'
   if (s.endsAt <= parisNow()) return 'Cette session est déjà terminée.'
   if (s.breaks.some((b) => b.endsAt <= b.startsAt)) return 'Chaque pause doit finir après son début.'
@@ -30,7 +31,7 @@ function errorOf(s: ProSession) {
 function Moment({ label, value, days, onChange }: { label: string; value: string; days: string[]; onChange: (v: string) => void }) {
   const today = dayOf(parisNow())
   const name = (d: string) => (d === today ? "Aujourd'hui" : d === nextDay(today) ? 'Demain' : shortDay(d))
-  // Une valeur hors liste (heure à :15, jour passé) reste visible au lieu d'être changée en silence
+  // Une valeur hors liste (heure pas encore choisie, jour passé) reste visible au lieu d'être changée en silence
   const dayList = days.includes(dayOf(value)) ? days : [dayOf(value), ...days]
   const timeList = TIMES.includes(timeOf(value)) ? TIMES : [timeOf(value), ...TIMES]
   return (
@@ -42,7 +43,7 @@ function Moment({ label, value, days, onChange }: { label: string; value: string
       </select>
       <select aria-label={`${label}, heure`} className="input !w-[5.5rem] !pl-3 !pr-1" value={timeOf(value)}
         onChange={(e) => onChange(`${dayOf(value)}T${e.target.value}`)}>
-        {timeList.map((t) => <option key={t}>{t}</option>)}
+        {timeList.map((t) => <option key={t} value={t} disabled={!t}>{t || 'Heure'}</option>)}
       </select>
     </div>
   )
@@ -79,14 +80,9 @@ export default function SessionsEditor({ sessions, onSave }: { sessions: ProSess
   function addBreak() {
     setDraft((d) => {
       if (!d) return d
-      // Proposée une heure après le début de la session ou la fin de la dernière pause
-      const last = d.breaks.length ? d.breaks[d.breaks.length - 1].endsAt : d.startsAt
-      const at = (hours: number) => {
-        const date = new Date(`${last}:00Z`)
-        date.setUTCHours(date.getUTCHours() + hours)
-        return date.toISOString().slice(0, 16)
-      }
-      return { ...d, breaks: [...d.breaks, { startsAt: at(1), endsAt: at(2) }] }
+      // Les heures restent vides : c'est à la pro de les choisir
+      const day = dayOf(d.breaks.length ? d.breaks[d.breaks.length - 1].endsAt : d.startsAt)
+      return { ...d, breaks: [...d.breaks, { startsAt: `${day}T`, endsAt: `${day}T` }] }
     })
   }
 
@@ -146,11 +142,14 @@ export default function SessionsEditor({ sessions, onSave }: { sessions: ProSess
               <Moment label="À" value={b.endsAt} days={allDays} onChange={(endsAt) => setBreak(i, { endsAt })} />
             </div>
           ))}
-          {draft.breaks.length < 10 && <button onClick={addBreak} className="btn-mute">+ Ajouter une pause</button>}
+          {draft.breaks.length < 10 && <div>
+            <button onClick={addBreak} className="btn-mute">+ Ajouter une pause</button>
+            {draft.breaks.length === 0 && <p className="text-xs text-soft mt-2">Facultatif : sans pause, vous recevez non-stop.</p>}
+          </div>}
 
           {!invalid && (
             <div className="bg-cream rounded-xl p-4 text-sm">
-              <p className="font-semibold mb-1">Les clientes pourront réserver :</p>
+              <p className="font-semibold mb-1">Les clientes pourront réserver{draft.breaks.length === 0 && ', non-stop'} :</p>
               <ul className="space-y-0.5">{openPeriods(draft).map((p) => <li key={p.startsAt}>{periodLabel(p)}</li>)}</ul>
             </div>
           )}
