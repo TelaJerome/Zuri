@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import api, { DEMO_MODE } from '../lib/api'
-import { Availability, ProProfile as ProProfileType, Service } from '../types'
+import { Availability, ProProfile as ProProfileType, ProSession, Service } from '../types'
+import { openPeriods, parisNow, periodLabel } from '../lib/sessions'
 import { LABELS } from '../components/ui/SpecialtyBadge'
 import Gallery from '../components/pro/Gallery'
 import ProSocials from '../components/pro/ProSocials'
@@ -144,12 +145,27 @@ export default function ProProfilePage() {
             <div ref={booking} className="scroll-mt-20">
               <BookingPanel key={pro.id} pro={pro} service={service} initialDate={params.get('date')} />
             </div>
+            <SpecialSessions sessions={pro.sessions || []} />
             <OpeningHours availabilities={pro.availabilities || []} />
             <ContactProCard pro={pro} />
           </div>
         </div>
       </div>
     </div>
+  )
+}
+
+function SpecialSessions({ sessions }: { sessions: ProSession[] }) {
+  const now = parisNow()
+  const periods = sessions.flatMap(openPeriods).filter((p) => p.endsAt > now)
+  if (periods.length === 0) return null
+  return (
+    <section className="bg-white rounded-2xl p-6">
+      <h2 className="text-lg font-semibold mb-2">Ouverture exceptionnelle</h2>
+      <ul className="text-[15px] space-y-1.5">
+        {periods.map((p) => <li key={p.startsAt} className="first-letter:uppercase">{periodLabel(p)}</li>)}
+      </ul>
+    </section>
   )
 }
 

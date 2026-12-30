@@ -6,7 +6,7 @@ import { LABELS } from '../ui/SpecialtyBadge'
 import ProPhoto from './ProPhoto'
 import { formatPrice } from '../../lib/format'
 
-const PERIODS = [['Matin', 'morning'], ['Après-midi', 'afternoon']] as const
+const PERIODS = [['Matin', 'morning'], ['Après-midi', 'afternoon'], ['Soir, nuit', 'night']] as const
 
 // Une pro dans les résultats, avec ses disponibilités des prochains jours
 export default function ProRow({ pro }: { pro: ProProfile }) {
@@ -25,7 +25,8 @@ export default function ProRow({ pro }: { pro: ProProfile }) {
 
         {pro.nextDays && (
           <div className="grid grid-cols-[5.25rem_repeat(3,minmax(0,5rem))] gap-2 items-center my-4 text-sm">
-            {PERIODS.map(([label, period]) => (
+            {/* La ligne du soir et de la nuit ne sert qu'aux pros qui ouvrent à ces heures */}
+            {PERIODS.filter(([, period]) => period !== 'night' || pro.nextDays!.some((d) => d.night)).map(([label, period]) => (
               <div key={period} className="contents">
                 <span className="text-soft">{label}</span>
                 {pro.nextDays!.map((day) => {

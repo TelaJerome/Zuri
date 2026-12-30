@@ -9,7 +9,7 @@ import { instagramSchema, snapchatSchema, tiktokSchema } from '../utils/social'
 import { depositSchema } from '../lib/deposit'
 import { PRIVATE_PRO_FIELDS } from '../lib/publicPro'
 import { deletePhoto, photoUrlSchema, storePhoto } from '../lib/photos'
-import { daySlots, isAbsent, toMinutes } from '../lib/slots'
+import { addDays, bookableSlots, parisNow, toMinutes, wallTime } from '../lib/slots'
 
 const updateProfileSchema = z.object({
   name: z.string().min(2).optional(),
@@ -55,8 +55,9 @@ const availabilitySchema = z.array(
 export const BOOKING_HORIZON_MONTHS = 1
 
 // La date « AAAA-MM-JJ » est-elle dans la période réservable ?
-export function isWithinBookingHorizon(date: string, now = new Date()) {
-  const today = now.toISOString().slice(0, 10)
+export function isWithinBookingHorizon(date: string) {
+  // Le jour de Paris : après minuit, le serveur (en UTC) est encore la veille
+  const today = parisNow().slice(0, 10)
   const max = new Date(`${today}T00:00:00Z`)
   max.setUTCMonth(max.getUTCMonth() + BOOKING_HORIZON_MONTHS)
   return date >= today && date <= max.toISOString().slice(0, 10)
@@ -81,7 +82,7 @@ function availabilityError(ranges: { dayOfWeek: number; startTime: string; endTi
   return null
 }
 
-// Jours affichés dans la liste des pros (à partir de demain, comme le calendrier)
+// Jours affichés dans la liste des pros : à partir de demain, ou d'aujourd'hui si une session a des places
 const PREVIEW_DAYS = 3
 
 export async function listPros(req: Request, res: Response) {
@@ -91,14 +92,9 @@ export async function listPros(req: Request, res: Response) {
   const specialty = text(req.query.specialty)
   if (specialty && !(specialty in Specialty)) { res.json([]); return }
 
-  const days = Array.from({ length: PREVIEW_DAYS }, (_, i) => {
-    const day = new Date()
-    day.setUTCHours(0, 0, 0, 0)
-    day.setUTCDate(day.getUTCDate() + i + 1)
-    return day
-  })
-  const afterLastDay = new Date(days[PREVIEW_DAYS - 1])
-  afterLastDay.setUTCDate(afterLastDay.getUTCDate() + 1)
+  const now = parisNow()
+  const today = now.slice(0, 10)
+  const days = Array.from({ length: PREVIEW_DAYS + 1 }, (_, i) => addDays(today, i))
 
   const pros = await prisma.proProfile.findMany({
     where: {
@@ -125,8 +121,13 @@ export async function listPros(req: Request, res: Response) {
       services: { where: { isActive: true }, orderBy: { price: 'asc' } },
       availabilities: true,
       unavailableDates: { select: { startDate: true, endDate: true } },
+      sessions: { where: { endsAt: { gt: now } } },
       appointments: {
-        where: { date: { gte: days[0], lt: afterLastDay }, status: { not: 'CANCELLED' } },
+        // Avec la veille et le lendemain : un rendez-vous de nuit déborde sur le jour d'à côté
+        where: {
+          date: { gte: new Date(addDays(today, -1)), lte: new Date(addDays(today, PREVIEW_DAYS + 1)) },
+          status: { not: 'CANCELLED' },
+        },
         select: { date: true, startTime: true, endTime: true },
       },
     },
@@ -135,26 +136,26 @@ export async function listPros(req: Request, res: Response) {
 
   // Seul le résumé matin / après-midi est envoyé, pas les rendez-vous ni les absences
   res.json(
-    pros.map(({ services, availabilities, unavailableDates, appointments, ...pro }) => {
+    pros.map(({ services, availabilities, unavailableDates, sessions, appointments, ...pro }) => {
       const duration = services.length ? Math.min(...services.map((s) => s.durationMinutes)) : 30
+      const preview = days.map((day) => {
+        const slots = services.length === 0
+          ? []
+          : bookableSlots({ day, availabilities, absences: unavailableDates, sessions, appointments, duration, now })
+              .filter((s) => s.available)
+        const some = (from: string, to: string) => slots.some((s) => s.time >= from && s.time < to)
+        return {
+          date: day,
+          morning: some('06:00', '12:00'),
+          afternoon: some('12:00', '20:00'),
+          night: some('00:00', '06:00') || some('20:00', '24:00'),
+        }
+      })
+      const openToday = preview[0].morning || preview[0].afternoon || preview[0].night
       return {
         ...pro,
         services: services.slice(0, 1),
-        nextDays: days.map((day) => {
-          const slots =
-            services.length === 0 || isAbsent(day, unavailableDates)
-              ? []
-              : daySlots(
-                  availabilities.filter((a) => a.dayOfWeek === day.getUTCDay()),
-                  appointments.filter((a) => a.date >= day && a.date.getTime() < day.getTime() + 86_400_000),
-                  duration
-                ).filter((s) => s.available)
-          return {
-            date: day.toISOString().slice(0, 10),
-            morning: slots.some((s) => s.time < '12:00'),
-            afternoon: slots.some((s) => s.time >= '12:00'),
-          }
-        }),
+        nextDays: openToday ? preview.slice(0, PREVIEW_DAYS) : preview.slice(1),
       }
     })
   )
@@ -169,6 +170,7 @@ export async function getProById(req: Request, res: Response) {
       availabilities: { orderBy: { dayOfWeek: 'asc' } },
       // Pour griser les jours d'absence dans le calendrier (le motif reste privé)
       unavailableDates: { select: { startDate: true, endDate: true } },
+      sessions: { where: { endsAt: { gt: parisNow() } }, orderBy: { startsAt: 'asc' } },
       products: { where: { isActive: true } },
     },
   })
@@ -414,6 +416,61 @@ export async function setUnavailablePeriods(req: AuthRequest, res: Response) {
   res.json(periods)
 }
 
+const MAX_SESSIONS = 10
+const MAX_BREAKS = 10
+const MAX_SESSION_HOURS = 72
+const wallTimeSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/)
+  .refine((v) => !Number.isNaN(wallTime(v)))
+const periodSchema = z.object({ startsAt: wallTimeSchema, endsAt: wallTimeSchema })
+const sessionsSchema = z.array(periodSchema.extend({ breaks: z.array(periodSchema).max(MAX_BREAKS) })).max(MAX_SESSIONS)
+
+const byStart = (a: { startsAt: string }, b: { startsAt: string }) => a.startsAt.localeCompare(b.startsAt)
+const overlap = (sorted: { startsAt: string; endsAt: string }[]) =>
+  sorted.some((p, i) => i > 0 && p.startsAt < sorted[i - 1].endsAt)
+
+// Message d'erreur si une session ou ses pauses sont incohérentes, sinon null
+function sessionsError(sessions: z.infer<typeof sessionsSchema>) {
+  if (overlap(sessions)) return 'Deux sessions ne doivent pas se chevaucher'
+  for (const s of sessions) {
+    if (s.startsAt >= s.endsAt) return 'La session doit finir après son début'
+    if (wallTime(s.endsAt) - wallTime(s.startsAt) > MAX_SESSION_HOURS * 3_600_000) return `${MAX_SESSION_HOURS} heures maximum par session`
+    if (s.endsAt.slice(0, 10) > addDays(parisNow().slice(0, 10), 31)) return 'Une session se prévoit jusqu\'à 1 mois à l\'avance'
+    if (s.breaks.some((b) => b.startsAt >= b.endsAt)) return 'Chaque pause doit finir après son début'
+    if (s.breaks.some((b) => b.startsAt < s.startsAt || b.endsAt > s.endsAt)) return 'Les pauses doivent être pendant la session'
+    if (overlap(s.breaks)) return 'Deux pauses ne doivent pas se chevaucher'
+  }
+  return null
+}
+
+// Remplace toutes les sessions de la pro (celles déjà terminées sont oubliées)
+export async function setSessions(req: AuthRequest, res: Response) {
+  const parsed = sessionsSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ message: 'Sessions invalides', errors: parsed.error.flatten() })
+    return
+  }
+  const sessions = parsed.data
+    .filter((s) => s.endsAt > parisNow())
+    .map((s) => ({ ...s, breaks: [...s.breaks].sort(byStart) }))
+    .sort(byStart)
+  const error = sessionsError(sessions)
+  if (error) {
+    res.status(400).json({ message: error })
+    return
+  }
+
+  const pro = await prisma.proProfile.findUnique({ where: { userId: req.user!.userId } })
+  if (!pro) { res.status(404).json({ message: 'Profil introuvable' }); return }
+
+  await prisma.$transaction([
+    prisma.session.deleteMany({ where: { proId: pro.id } }),
+    prisma.session.createMany({ data: sessions.map((s) => ({ ...s, proId: pro.id })) }),
+  ])
+  res.json(await prisma.session.findMany({ where: { proId: pro.id }, orderBy: { startsAt: 'asc' } }))
+}
+
 export async function getAvailableSlots(req: Request, res: Response) {
   const { date } = req.query
   if (!date) {
@@ -423,50 +480,45 @@ export async function getAvailableSlots(req: Request, res: Response) {
 
   const pro = await prisma.proProfile.findUnique({
     where: { id: req.params.id },
-    include: { availabilities: true, services: { where: { isActive: true } }, unavailableDates: true },
+    include: { availabilities: true, services: { where: { isActive: true } }, unavailableDates: true, sessions: true },
   })
   if (!pro) {
     res.status(404).json({ message: 'Professionnel introuvable' })
     return
   }
 
-  const dateObj = new Date(date as string)
-
   // Hors de la période réservable (passé ou plus d'un mois) : aucun créneau
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date as string) || !isWithinBookingHorizon(date as string)) {
-    res.json([])
-    return
-  }
-
-  if (isAbsent(dateObj, pro.unavailableDates)) { res.json([]); return }
-
-  // « AAAA-MM-JJ » est lu à minuit UTC : getUTCDay donne le bon jour (0 = dimanche, comme l'espace pro)
-  const dayOfWeek = dateObj.getUTCDay()
-  const dayAvailability = pro.availabilities.filter((a) => a.dayOfWeek === dayOfWeek)
-  if (dayAvailability.length === 0) {
+  const day = String(date)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isWithinBookingHorizon(day)) {
     res.json([])
     return
   }
 
   // Durée de la prestation choisie (30 min par défaut) : un créneau doit tenir avant la fin de la plage
-  const service = req.query.serviceId
-    ? pro.services.find((s) => s.id === req.query.serviceId)
-    : undefined
-  const duration = service?.durationMinutes ?? 30
+  const service = req.query.serviceId ? pro.services.find((s) => s.id === req.query.serviceId) : undefined
+  res.json(await proSlots(pro, day, service?.durationMinutes ?? 30))
+}
 
-  // Récupère les RDV déjà réservés pour ce jour
-  const start = new Date(dateObj)
-  const end = new Date(start)
-  end.setUTCDate(end.getUTCDate() + 1)
-
-  const existingAppointments = await prisma.appointment.findMany({
+// Créneaux d'une pro pour un jour, en tenant compte des rendez-vous déjà pris
+export async function proSlots(
+  pro: { id: string } & Pick<Parameters<typeof bookableSlots>[0], 'availabilities' | 'sessions'> & {
+    unavailableDates: { startDate: Date; endDate: Date }[]
+  },
+  day: string,
+  duration: number,
+  db: Pick<typeof prisma, 'appointment'> = prisma
+) {
+  const appointments = await db.appointment.findMany({
     where: {
-      proId: req.params.id,
-      date: { gte: start, lt: end },
+      proId: pro.id,
+      // Avec la veille et le lendemain : un rendez-vous de nuit déborde sur le jour d'à côté
+      date: { gte: new Date(addDays(day, -1)), lte: new Date(addDays(day, 1)) },
       status: { not: 'CANCELLED' },
     },
-    select: { startTime: true, endTime: true },
+    select: { date: true, startTime: true, endTime: true },
   })
-
-  res.json(daySlots(dayAvailability, existingAppointments, duration))
+  return bookableSlots({
+    day, duration, appointments,
+    availabilities: pro.availabilities, absences: pro.unavailableDates, sessions: pro.sessions,
+  })
 }

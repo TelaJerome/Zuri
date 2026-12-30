@@ -7,6 +7,7 @@ import { isValidSiret } from '../utils/siret'
 import { geocode } from '../utils/geocode'
 import { instagramSchema, snapchatSchema, tiktokSchema } from '../utils/social'
 import prisma from '../lib/prisma'
+import { parisNow } from '../lib/slots'
 
 const registerClientSchema = z.object({
   email: z.string().email(),
@@ -186,6 +187,7 @@ export async function getMe(req: Request & { user?: { userId: string; role: stri
           services: { where: { isActive: true } },
           availabilities: true,
           unavailableDates: { orderBy: { startDate: 'asc' } },
+          sessions: { where: { endsAt: { gt: parisNow() } }, orderBy: { startsAt: 'asc' } },
         },
       },
     },

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { format, isValid } from 'date-fns'
+import { addDays, format, isValid } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { Appointment, ProProfile, Service, TimeSlot, User } from '../../types'
 import { useAuthStore } from '../../lib/store'
@@ -38,6 +38,17 @@ function generateMockSlots(date: Date, availabilities: { dayOfWeek: number; star
     }
   }
   return slots
+}
+
+// Les heures d'après minuit sont mises à part : 02:00 « jeudi », c'est la nuit de mercredi à jeudi
+function dayParts(slots: TimeSlot[], date: Date): [string, TimeSlot[]][] {
+  const night = slots.filter((s) => s.time < '06:00')
+  if (night.length === 0) return [['', slots]]
+  const name = (d: Date) => format(d, 'EEEE', { locale: fr })
+  const day = slots.filter((s) => s.time >= '06:00')
+  const parts: [string, TimeSlot[]][] = [[`Nuit de ${name(addDays(date, -1))} à ${name(date)}`, night]]
+  if (day.length) parts.push([`Journée et soirée de ${name(date)}`, day])
+  return parts
 }
 
 export default function BookingPanel({ pro, service, initialDate }: Props) {
@@ -213,6 +224,7 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
           onSelect={setSelectedDate}
           availabilities={pro.availabilities || []}
           unavailableDates={pro.unavailableDates}
+          sessions={pro.sessions}
         />
       </div>
 
@@ -223,16 +235,23 @@ export default function BookingPanel({ pro, service, initialDate }: Props) {
           {slotsLoading ? (
             <p className="text-sm text-soft">Recherche des créneaux…</p>
           ) : slots.some((s) => s.available) ? (
-            <div className="grid grid-cols-4 gap-2">
-              {slots.filter((s) => s.available).map((slot) => (
-                <button
-                  key={slot.time}
-                  onClick={() => setSelectedSlot(slot.time)}
-                  aria-pressed={selectedSlot === slot.time}
-                  className={`slot ${selectedSlot === slot.time ? 'slot-on' : ''}`}
-                >
-                  {slot.time}
-                </button>
+            <div className="space-y-3">
+              {dayParts(slots.filter((s) => s.available), selectedDate).map(([title, part]) => (
+                <div key={title}>
+                  {title && <p className="text-xs text-soft mb-1.5">{title}</p>}
+                  <div className="grid grid-cols-4 gap-2">
+                    {part.map((slot) => (
+                      <button
+                        key={slot.time}
+                        onClick={() => setSelectedSlot(slot.time)}
+                        aria-pressed={selectedSlot === slot.time}
+                        className={`slot ${selectedSlot === slot.time ? 'slot-on' : ''}`}
+                      >
+                        {slot.time}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           ) : (

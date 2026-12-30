@@ -50,8 +50,8 @@ export interface ProProfile {
   depositPercent?: boolean
   depositHours?: number
   depositTerms?: string | null
-  // Dans la liste des pros : disponibilités à partir de demain
-  nextDays?: { date: string; morning: boolean; afternoon: boolean }[]
+  // Dans la liste des pros : prochains jours (dès aujourd'hui si une session a des places)
+  nextDays?: { date: string; morning: boolean; afternoon: boolean; night: boolean }[]
   // Facultatifs et absents des réponses publiques : seuls la pro et l'admin les reçoivent
   siret?: string | null
   siretVerified?: boolean
@@ -60,6 +60,7 @@ export interface ProProfile {
   services?: Service[]
   availabilities?: Availability[]
   unavailableDates?: UnavailablePeriod[]
+  sessions?: ProSession[]
   products?: Product[]
 }
 
@@ -71,6 +72,18 @@ export interface Service {
   durationMinutes: number
   description?: string | null
   photoUrl?: string | null
+}
+
+// Heures de Paris, « AAAA-MM-JJTHH:mm »
+export interface Period {
+  startsAt: string
+  endsAt: string
+}
+
+// Ouverture exceptionnelle, qui peut passer minuit ; elle remplace les horaires habituels
+export interface ProSession extends Period {
+  id: string
+  breaks: Period[]
 }
 
 export interface Availability {

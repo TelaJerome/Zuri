@@ -10,6 +10,7 @@ import { LABELS } from '../components/ui/SpecialtyBadge'
 import { useOpenConversation } from '../lib/messages'
 import { ClientSocials, clientLabel } from '../components/ui/ClientIdentity'
 import { SocialFields } from '../components/pro/ProSocials'
+import SessionsEditor from '../components/pro/SessionsEditor'
 import DepositEditor, { depositFormOf, depositPayload } from '../components/pro/DepositEditor'
 import { formatPrice } from '../lib/format'
 import { formatDeadline } from '../lib/deposit'
@@ -55,9 +56,9 @@ export default function ProDashboard() {
     CANCELLED: { label: 'Annulé', class: 'bg-red-50 text-red-700 border-red-200' },
   }
 
-  const upcoming = appointments.filter((a) => new Date(a.date) >= new Date() && a.status !== 'CANCELLED')
   // Mêmes demandes que la bulle du menu : à venir et sans réponse
   const today = format(new Date(), 'yyyy-MM-dd')
+  const upcoming = appointments.filter((a) => a.date.slice(0, 10) >= today && a.status !== 'CANCELLED')
   const pending = appointments.filter((a) => a.status === 'PENDING' && a.date.slice(0, 10) >= today).length
 
   function handleProfileSave(updated: ProProfile) {
@@ -111,6 +112,9 @@ export default function ProDashboard() {
               <span className="font-semibold">{pending > 1 ? `${pending} demandes attendent` : 'Une demande attend'} votre réponse.</span>{' '}
               Confirmez ou refusez {pending > 1 ? 'chaque demande' : 'la demande'} ci-dessous.
             </div>
+          )}
+          {profileState === 'ready' && profile && (
+            <SessionsEditor sessions={profile.sessions || []} onSave={(sessions) => handleProfileSave({ ...profile, sessions })} />
           )}
           {appointments.length === 0 ? (
             <div className="text-center py-16">

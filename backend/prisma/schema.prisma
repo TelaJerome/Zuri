@@ -103,6 +103,7 @@ model ProProfile {
   services         Service[]
   availabilities   Availability[]
   unavailableDates UnavailableDate[]
+  sessions         Session[]
   appointments     Appointment[]     @relation("ProAppointments")
   products         Product[]
   conversations    Conversation[]
@@ -131,6 +132,19 @@ model Availability {
   dayOfWeek Int
   startTime String
   endTime   String
+}
+
+// Ouverture exceptionnelle (soirée, nuit, plusieurs jours) avec ses pauses.
+// Heures de Paris au format « AAAA-MM-JJTHH:mm » ; breaks = [{ startsAt, endsAt }]
+model Session {
+  id       String     @id @default(cuid())
+  proId    String
+  pro      ProProfile @relation(fields: [proId], references: [id], onDelete: Cascade)
+  startsAt String
+  endsAt   String
+  breaks   Json       @default("[]")
+
+  @@index([proId])
 }
 
 model UnavailableDate {

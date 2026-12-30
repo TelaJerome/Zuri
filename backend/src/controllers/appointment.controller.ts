@@ -2,8 +2,8 @@ import { Response } from 'express'
 import { z } from 'zod'
 import { AuthRequest } from '../middleware/auth.middleware'
 import prisma from '../lib/prisma'
-import { isWithinBookingHorizon } from './pro.controller'
-import { toMinutes } from '../lib/slots'
+import { isWithinBookingHorizon, proSlots } from './pro.controller'
+import { appointmentSpan, parisNow, toMinutes, wallTime } from '../lib/slots'
 import { PRIVATE_PRO_FIELDS } from '../lib/publicPro'
 import { depositAmount, depositDueAt, depositMessage, depositUrl } from '../lib/deposit'
 import { CLIENT_FOR_PRO } from '../utils/social'
@@ -55,7 +55,7 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
     return
   }
 
-  const service = await prisma.service.findUnique({ where: { id: serviceId }, include: { pro: true } })
+  const service = await prisma.service.findUnique({ where: { id: serviceId }, include: { pro: { include: { availabilities: true, unavailableDates: true, sessions: true } } } })
   if (!service || !service.isActive || service.proId !== proId) {
     res.status(400).json({ message: 'Prestation introuvable' })
     return
@@ -63,57 +63,43 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
 
   const startMinutes = toMinutes(startTime)
   const endMinutes = startMinutes + service.durationMinutes
-  const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`
+  const endTime = `${String(Math.floor(endMinutes / 60) % 24).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`
 
   const dateObj = new Date(date)
-  const nextDay = new Date(dateObj)
-  nextDay.setUTCDate(nextDay.getUTCDate() + 1)
-
-  // Le RDV doit tenir entièrement dans une plage de disponibilité (pas sur une pause)
-  const ranges = await prisma.availability.findMany({ where: { proId, dayOfWeek: dateObj.getUTCDay() } })
-  const fits = ranges.some((r) => startMinutes >= toMinutes(r.startTime) && endMinutes <= toMinutes(r.endTime))
-  if (!fits) {
-    res.status(409).json({ message: 'Ce créneau n\'est pas dans les horaires de la professionnelle' })
-    return
-  }
-
-  // Vérifie qu'aucun RDV ne chevauche ce créneau
-  const sameDay = await prisma.appointment.findMany({
-    where: {
-      proId,
-      date: { gte: dateObj, lt: nextDay },
-      status: { not: 'CANCELLED' },
-    },
-    select: { startTime: true, endTime: true },
-  })
-  const conflict = sameDay.some(
-    (apt) => startMinutes < toMinutes(apt.endTime) && endMinutes > toMinutes(apt.startTime)
-  )
-  if (conflict) {
-    res.status(409).json({ message: 'Ce créneau est déjà réservé' })
-    return
-  }
 
   // Montant et conditions figés à la réservation : la pro peut changer ses réglages ensuite
   const deposit = depositAmount(service.pro, service.price)
   const dueAt = deposit ? depositDueAt(service.pro.depositHours, date, startTime) : null
   const depositTerms = deposit ? service.pro.depositTerms : null
 
-  const appointment = await prisma.appointment.create({
-    data: {
-      clientId,
-      proId,
-      serviceId,
-      date: dateObj,
-      startTime,
-      endTime,
-      notes,
-      depositAmount: deposit,
-      depositDueAt: dueAt,
-      depositTerms,
-    },
-    include: { service: true, pro: PRO_FOR_BOOKING },
+  const result = await prisma.$transaction(async (tx) => {
+    // Une réservation à la fois par pro : deux clientes qui cliquent ensemble n'ont pas le même créneau
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${proId}))`
+    // Mêmes créneaux que ceux proposés sur la fiche : horaires, pauses, absences, sessions et rendez-vous pris
+    const slot = (await proSlots(service.pro, date, service.durationMinutes, tx)).find((s) => s.time === startTime)
+    if (!slot) return 'Ce créneau n\'est pas dans les horaires de la professionnelle'
+    if (!slot.available) return 'Ce créneau est déjà réservé'
+    return tx.appointment.create({
+      data: {
+        clientId,
+        proId,
+        serviceId,
+        date: dateObj,
+        startTime,
+        endTime,
+        notes,
+        depositAmount: deposit,
+        depositDueAt: dueAt,
+        depositTerms,
+      },
+      include: { service: true, pro: PRO_FOR_BOOKING },
+    })
   })
+  if (typeof result === 'string') {
+    res.status(409).json({ message: result })
+    return
+  }
+  const appointment = result
 
   if (clientId && deposit && dueAt) {
     const body = depositMessage({ date: dateObj, startTime, depositAmount: deposit, depositDueAt: dueAt, depositTerms }, service.name)
@@ -126,19 +112,20 @@ export async function bookAppointment(req: AuthRequest, res: Response) {
 
 export async function getMyAppointments(req: AuthRequest, res: Response) {
   const { upcoming } = req.query
-  const now = new Date()
 
   const appointments = await prisma.appointment.findMany({
-    where: {
-      clientId: req.user!.userId,
-      ...(upcoming === 'true' && { date: { gte: now } }),
-      ...(upcoming === 'false' && { date: { lt: now } }),
-    },
+    where: { clientId: req.user!.userId },
     include: { service: true, pro: PRO_FOR_BOOKING },
     orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
   })
 
-  res.json(appointments.map(withDepositUrl))
+  // Un rendez-vous reste « à venir » jusqu'à sa fin, y compris le jour même et après minuit
+  const now = wallTime(parisNow())
+  const wanted = appointments.filter((a) => {
+    const ahead = appointmentSpan(a)[1] > now
+    return upcoming === 'true' ? ahead : upcoming === 'false' ? !ahead : true
+  })
+  res.json(wanted.map(withDepositUrl))
 }
 
 export async function getProAppointments(req: AuthRequest, res: Response) {
@@ -166,7 +153,7 @@ export async function getProPendingCount(req: AuthRequest, res: Response) {
     return
   }
   // Les dates des rendez-vous sont celles de Paris, enregistrées à minuit UTC
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
+  const today = parisNow().slice(0, 10)
   const count = await prisma.appointment.count({
     where: { proId: pro.id, status: 'PENDING', date: { gte: new Date(`${today}T00:00:00Z`) } },
   })
